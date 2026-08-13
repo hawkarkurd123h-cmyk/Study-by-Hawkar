@@ -62,6 +62,7 @@ type LearningText = {
 
 type LearningState = {
   xp: number;
+  level: Level;
   goalMinutes: number;
   completed: string[];
   reviewedWords: string[];
@@ -314,7 +315,7 @@ function formatDate(date: Date) {
 }
 
 function readState(): LearningState {
-  const fallback: LearningState = { xp: 740, goalMinutes: 30, completed: ['daily-vocabulary'], reviewedWords: ['keep-in-mind'], dailyMinutes: {}, streak: 4 };
+  const fallback: LearningState = { xp: 740, level: 'B1', goalMinutes: 30, completed: ['daily-vocabulary'], reviewedWords: ['keep-in-mind'], dailyMinutes: {}, streak: 4 };
   if (typeof window === 'undefined') return fallback;
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -474,6 +475,7 @@ function StudyApp() {
     setMobileMenuOpen(false);
     setSelectedReading(null);
     setSelectedHistory(null);
+    if (next === 'reading' || next === 'history') setLevelFilter(learning.level);
     setNotice('');
   }
 
@@ -580,9 +582,56 @@ function StudyApp() {
             <div className="card-kicker"><Sparkles size={14} /> A free place to begin</div>
             <h2>English is a practice, not a performance.</h2>
             <p>Everything here works offline and stays on this device. No account, paywall, or subscription—just a few useful pages to return to.</p>
+            <div className="home-level-selector">
+              <div className="eyebrow">Choose your level</div>
+              <div className="level-choice-row">
+                {(['A2', 'B1', 'B2', 'C1'] as Level[]).map((level) => (
+                  <button className={`home-level-choice ${learning.level === level ? 'selected' : ''}`} key={level} onClick={() => { setLearning((current) => ({ ...current, level })); setLevelFilter(level); }} data-testid={`button-home-level-${level}`}>
+                    {level}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="welcome-foot"><span><Check size={13} /> {learning.streak} day rhythm</span><span><Flame size={13} /> Level {Math.floor(learning.xp / 1000) + 1}</span></div>
           </section>
         </div>
+        <section className="feature-section reveal delay-2">
+          <div className="section-heading">
+            <div><div className="eyebrow">Your English library</div><h2>Choose your next place to go.</h2></div>
+            <span>{learning.level} lane · all free</span>
+          </div>
+          <div className="feature-grid">
+            {navItems.filter((item) => item.id !== 'home').map(({ id, label, icon: Icon }, index) => {
+              const featureId = id as Exclude<Section, 'home'>;
+              const featureCopy: Record<Exclude<Section, 'home'>, string> = {
+                reading: 'Stories and ideas with questions to keep you curious.',
+                listening: 'Hear the shape of natural sentences offline.',
+                vocabulary: 'Useful chunks, examples, and quick review.',
+                speaking: 'Two minutes to make your meaning audible.',
+                history: 'Big questions from history and philosophy.',
+                games: 'Play with strategy, collocations, and focus.',
+                progress: 'See your XP, streak, and study time grow.',
+              };
+              const featureMeta: Record<Exclude<Section, 'home'>, string> = {
+                reading: `${learning.level} · 3 texts`,
+                listening: '2 lessons',
+                vocabulary: `${learning.reviewedWords.length} reviewed`,
+                speaking: '2 min prompts',
+                history: '2 texts',
+                games: '3 challenges',
+                progress: `${learning.xp} XP`,
+              };
+              return (
+                <button className={`feature-tile feature-tone-${index + 1}`} key={featureId} onClick={() => changeSection(featureId)} data-testid={`button-feature-${featureId}`}>
+                  <span className="feature-tile-icon"><Icon size={22} /></span>
+                  <span className="feature-tile-label">{label}</span>
+                  <span className="feature-tile-copy">{featureCopy[featureId]}</span>
+                  <span className="feature-tile-footer"><span>{featureMeta[featureId]}</span><ChevronRight size={15} /></span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
         <div className="home-lower-grid">
           <section className="path-card paper-card reveal delay-2">
             <div className="section-heading"><div><div className="eyebrow">A gentle path for today</div><h2>Choose one thing.</h2></div><span>{activities.filter((activity) => learning.completed.includes(activity.id)).length}/3 done</span></div>
