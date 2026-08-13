@@ -1,189 +1,404 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ErrorBoundary } from '@/components/error-boundary';
-import { Toaster } from '@/components/ui/toaster';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import {
-  CalendarDays,
+  ArrowLeft,
+  BarChart3,
+  BookOpen,
   Check,
   ChevronRight,
   Clock3,
   Flame,
+  Gamepad2,
+  Headphones,
+  Landmark,
+  Languages,
   LayoutDashboard,
   Menu,
+  Mic2,
   Pause,
   Play,
-  Plus,
   RotateCcw,
   Sparkles,
-  TrendingUp,
-  Trash2,
+  Star,
+  Target,
+  Trophy,
+  Volume2,
   X,
 } from 'lucide-react';
+import { type LucideIcon } from 'lucide-react';
+import { ErrorBoundary } from '@/components/error-boundary';
 import NotFound from '@/pages/not-found';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
-const queryClient = new QueryClient();
-const STORAGE_KEY = 'study-by-hawkar.tasks';
+type Level = 'A2' | 'B1' | 'B2' | 'C1';
+type Section =
+  | 'home'
+  | 'reading'
+  | 'listening'
+  | 'vocabulary'
+  | 'speaking'
+  | 'history'
+  | 'games'
+  | 'progress';
 
-type View = 'overview' | 'planner' | 'progress';
-type Task = {
+type QuizQuestion = {
+  id: string;
+  prompt: string;
+  options: string[];
+  answer: string;
+  explanation: string;
+};
+
+type LearningText = {
   id: string;
   title: string;
-  note: string;
+  description: string;
+  level: Level;
   minutes: number;
-  day: string;
-  done: boolean;
-  subject: string;
+  topic: string;
+  paragraphs: string[];
+  words: string[];
+  questions: QuizQuestion[];
 };
+
+type LearningState = {
+  xp: number;
+  goalMinutes: number;
+  completed: string[];
+  reviewedWords: string[];
+  dailyMinutes: Record<string, number>;
+  streak: number;
+};
+
+type VocabularyWord = {
+  id: string;
+  word: string;
+  definition: string;
+  chunk: string;
+  sentence: string;
+  level: Level;
+};
+
+const STORAGE_KEY = 'study-by-hawkar.english.v1';
+const levels: Array<Level | 'All'> = ['All', 'A2', 'B1', 'B2', 'C1'];
+
+const navItems: Array<{ id: Section; label: string; icon: LucideIcon }> = [
+  { id: 'home', label: 'Overview', icon: LayoutDashboard },
+  { id: 'reading', label: 'Reading', icon: BookOpen },
+  { id: 'listening', label: 'Listening', icon: Headphones },
+  { id: 'vocabulary', label: 'Vocabulary', icon: Languages },
+  { id: 'speaking', label: 'Speaking', icon: Mic2 },
+  { id: 'history', label: 'History & Philosophy', icon: Landmark },
+  { id: 'games', label: 'Chess & Games', icon: Gamepad2 },
+  { id: 'progress', label: 'Progress', icon: BarChart3 },
+];
+
+const readingTexts: LearningText[] = [
+  {
+    id: 'yellow-door',
+    title: 'The library with a yellow door',
+    description: 'A short story about finding a quiet place and a new way to belong.',
+    level: 'A2',
+    minutes: 5,
+    topic: 'Short story',
+    paragraphs: [
+      'Every morning, Mina walked past a small library on her way to work. The library had a bright yellow door, but she had never opened it.',
+      'One rainy Tuesday, Mina forgot her umbrella. She ran inside and found a warm room full of books. The librarian smiled and showed her a chair near the window.',
+      'Mina read for twenty minutes. When the rain stopped, she borrowed a book about gardens. After that day, the yellow door became part of her morning.',
+    ],
+    words: ['borrow — take a book and return it later', 'bright — full of light or strong colour', 'part of — included in something'],
+    questions: [
+      {
+        id: 'yellow-door-q1',
+        prompt: 'Why did Mina enter the library?',
+        options: ['She wanted to meet a friend.', 'She forgot her umbrella.', 'She was looking for work.'],
+        answer: 'She forgot her umbrella.',
+        explanation: 'The story says Mina ran inside because she forgot her umbrella.',
+      },
+      {
+        id: 'yellow-door-q2',
+        prompt: 'What did Mina borrow?',
+        options: ['A book about gardens.', 'A book about cities.', 'A book about rain.'],
+        answer: 'A book about gardens.',
+        explanation: 'At the end, Mina borrowed a book about gardens.',
+      },
+    ],
+  },
+  {
+    id: 'small-brave-choice',
+    title: 'A small, brave choice',
+    description: 'An intermediate story about trying something before feeling ready.',
+    level: 'B1',
+    minutes: 8,
+    topic: 'Short story',
+    paragraphs: [
+      'Leo had practised his presentation many times, but he still felt nervous. The topic was local parks, and he cared about it more than he cared about sounding perfect.',
+      'Just before the meeting, his notes fell onto the floor. For a moment, Leo thought about staying silent. Then he took a breath and chose three ideas he could remember.',
+      'His talk was not flawless. He paused twice and forgot one number. But people listened, asked questions, and thanked him for making the subject easy to understand. Leo left with a useful lesson: preparation matters, but courage makes room for it.',
+    ],
+    words: ['flawless — without any mistakes', 'make room for — allow something to happen', 'worth — having enough value to do'],
+    questions: [
+      {
+        id: 'small-brave-q1',
+        prompt: 'What happened to Leo’s notes?',
+        options: ['He left them at home.', 'They fell onto the floor.', 'A friend borrowed them.'],
+        answer: 'They fell onto the floor.',
+        explanation: 'The notes fell just before the meeting.',
+      },
+      {
+        id: 'small-brave-q2',
+        prompt: 'What is the main lesson of the story?',
+        options: ['Presentations should be very long.', 'Perfect notes are more important than ideas.', 'Courage helps preparation become useful.'],
+        answer: 'Courage helps preparation become useful.',
+        explanation: 'Leo discovers that preparation matters, but courage makes room for it.',
+      },
+    ],
+  },
+  {
+    id: 'attention-garden',
+    title: 'The garden of attention',
+    description: 'A reflective text about choosing what deserves our notice.',
+    level: 'C1',
+    minutes: 12,
+    topic: 'Essay',
+    paragraphs: [
+      'Attention is often described as a spotlight, but it may be closer to a garden. A spotlight simply points at one object. A garden asks us to decide what to water, what to remove, and what to let grow slowly.',
+      'Modern life offers an endless supply of urgent signals. Each one seems to deserve an immediate response, yet urgency is not the same as importance. A thoughtful reader learns to leave a little unclaimed space in the day.',
+      'That space is not empty. It is where connections become visible: between one paragraph and the next, between a question and a possible answer, between the person we are today and the person we are practising to become.',
+    ],
+    words: ['unclaimed — not taken or used by anyone', 'signal — a sign that communicates information', 'become visible — start to be seen or understood'],
+    questions: [
+      {
+        id: 'attention-q1',
+        prompt: 'Why does the author compare attention to a garden?',
+        options: ['Both need choices and care over time.', 'Both are bright and easy to see.', 'Both grow without human effort.'],
+        answer: 'Both need choices and care over time.',
+        explanation: 'The garden metaphor focuses on deciding what to water, remove, and let grow.',
+      },
+      {
+        id: 'attention-q2',
+        prompt: 'What does the text say about urgency?',
+        options: ['It always makes something important.', 'It is not the same as importance.', 'It should be ignored completely.'],
+        answer: 'It is not the same as importance.',
+        explanation: 'The author separates urgent signals from what is truly important.',
+      },
+    ],
+  },
+];
+
+const historyTexts: LearningText[] = [
+  {
+    id: 'silk-road',
+    title: 'The road that was never one road',
+    description: 'How people, ideas, and stories travelled across the Silk Roads.',
+    level: 'B1',
+    minutes: 10,
+    topic: 'History',
+    paragraphs: [
+      'The Silk Roads were not a single road drawn on a map. They were a changing network of paths connecting towns, ports, and markets across Asia, the Middle East, and Europe.',
+      'Merchants carried silk, spices, glass, and paper, but goods were only part of the exchange. Languages, religions, inventions, and stories also moved from one community to another.',
+      'The routes changed with weather, politics, and local knowledge. This is why the history of the Silk Roads is also a history of connection: no single place controlled every conversation.',
+    ],
+    words: ['network — a system of connected people or places', 'exchange — the act of giving one thing and receiving another', 'route — a way from one place to another'],
+    questions: [
+      {
+        id: 'silk-road-q1',
+        prompt: 'What travelled besides physical goods?',
+        options: ['Only soldiers and kings.', 'Languages, religions, inventions, and stories.', 'Modern computers and machines.'],
+        answer: 'Languages, religions, inventions, and stories.',
+        explanation: 'The text describes ideas and culture travelling along with goods.',
+      },
+      {
+        id: 'silk-road-q2',
+        prompt: 'Why did the routes change?',
+        options: ['Because of weather, politics, and local knowledge.', 'Because there was only one map.', 'Because merchants stopped travelling.'],
+        answer: 'Because of weather, politics, and local knowledge.',
+        explanation: 'The final paragraph lists these forces as reasons for change.',
+      },
+    ],
+  },
+  {
+    id: 'good-life',
+    title: 'What is a good life?',
+    description: 'A clear introduction to an old philosophical question.',
+    level: 'C1',
+    minutes: 12,
+    topic: 'Philosophy',
+    paragraphs: [
+      'When philosophers ask what makes a life good, they are not always asking how to feel happy every minute. They are asking what kind of life is worth choosing, even when it includes effort, uncertainty, and loss.',
+      'Aristotle thought a good life involved practising excellent habits. The Stoics focused on the quality of our responses, especially when events were outside our control. Other thinkers have argued that friendship, freedom, knowledge, or service gives life its shape.',
+      'There may be no single answer. The question remains useful because it turns a vague wish for “a better life” into a conversation about values. To answer it, we must notice what we admire and what we are willing to practise.',
+    ],
+    words: ['worth choosing — valuable enough to select', 'habit — an action repeated until it becomes familiar', 'vague — not clearly explained or understood'],
+    questions: [
+      {
+        id: 'good-life-q1',
+        prompt: 'What question do philosophers explore here?',
+        options: ['How to avoid every difficult feeling.', 'What kind of life is worth choosing.', 'How to become famous quickly.'],
+        answer: 'What kind of life is worth choosing.',
+        explanation: 'The opening sentence frames the central philosophical question.',
+      },
+      {
+        id: 'good-life-q2',
+        prompt: 'Why does the author say the question is useful?',
+        options: ['It gives everyone the exact same answer.', 'It turns a vague wish into a conversation about values.', 'It removes the need to make choices.'],
+        answer: 'It turns a vague wish into a conversation about values.',
+        explanation: 'The final paragraph explains how the question makes values more visible.',
+      },
+    ],
+  },
+];
+
+const vocabularyWords: VocabularyWord[] = [
+  { id: 'make-room', word: 'make room for', definition: 'to allow time, space, or attention for something', chunk: 'make room for a new idea', sentence: 'A short walk can make room for a better idea.', level: 'B1' },
+  { id: 'come-across', word: 'come across', definition: 'to find something or meet someone by chance', chunk: 'come across an old letter', sentence: 'I came across a useful phrase while reading.', level: 'B1' },
+  { id: 'keep-in-mind', word: 'keep in mind', definition: 'to remember or consider something', chunk: 'keep in mind that...', sentence: 'Keep in mind that progress is rarely a straight line.', level: 'A2' },
+  { id: 'subtle', word: 'subtle', definition: 'small but important and not easy to notice', chunk: 'a subtle difference', sentence: 'The author makes a subtle difference between fear and caution.', level: 'C1' },
+  { id: 'follow-through', word: 'follow-through', definition: 'the action of finishing what you started', chunk: 'show real follow-through', sentence: 'Good intentions matter, but follow-through changes the result.', level: 'B2' },
+  { id: 'take-for-granted', word: 'take for granted', definition: 'to fail to appreciate something because it feels normal', chunk: 'never take it for granted', sentence: 'We should not take quiet time for granted.', level: 'B2' },
+];
+
+const listeningLessons = [
+  {
+    id: 'morning-routine',
+    title: 'A slower morning',
+    level: 'A2' as Level,
+    minutes: 4,
+    description: 'Practise everyday language for routines, time, and small choices.',
+    transcript: 'I used to check my phone as soon as I woke up. Now I open the window, drink some water, and write down one thing I want to finish. The morning still moves quickly, but I feel more present in it.',
+    phrases: ['as soon as', 'write down', 'feel present'],
+  },
+  {
+    id: 'museum-guide',
+    title: 'A guide in the museum',
+    level: 'B2' as Level,
+    minutes: 7,
+    description: 'Listen for detail, contrast, and language used to describe ideas.',
+    transcript: 'The painting may look quiet at first, but notice the direction of the hands. They lead your eye towards the open window, where the brightest part of the scene begins. The artist is not only showing a room; they are showing a decision.',
+    phrases: ['at first', 'lead your eye', 'not only... but also...'],
+  },
+];
+
+const speakingPrompts = [
+  { title: 'Tell the story behind an object', level: 'A2', prompt: 'Choose an object near you. What is it, where did it come from, and why is it useful?' },
+  { title: 'A choice you changed your mind about', level: 'B1', prompt: 'Describe a decision you once made and explain what changed your mind later.' },
+  { title: 'Is attention a skill?', level: 'C1', prompt: 'Give your opinion. Use one example, one contrast, and one sentence that begins with “On the other hand...”' },
+];
+
+const gameQuestions = [
+  {
+    prompt: 'In chess, what does it mean to “develop” a piece?',
+    options: ['Move it toward a useful active square.', 'Hide it behind a pawn forever.', 'Trade it for the opponent’s king.'],
+    answer: 'Move it toward a useful active square.',
+    explanation: 'Developing a piece means bringing it into play so it can influence the board.',
+  },
+  {
+    prompt: 'If someone says “I need to think this through”, what do they mean?',
+    options: ['They need more time to consider it.', 'They have forgotten the question.', 'They want to end the conversation immediately.'],
+    answer: 'They need more time to consider it.',
+    explanation: 'Think something through means to consider it carefully from beginning to end.',
+  },
+  {
+    prompt: 'Choose the most natural chunk:',
+    options: ['make a decision', 'do a decision', 'put a decision'],
+    answer: 'make a decision',
+    explanation: 'Make a decision is the natural English collocation.',
+  },
+];
 
 function dateKey(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-function shiftDate(date: Date, amount: number) {
-  const next = new Date(date);
-  next.setDate(next.getDate() + amount);
-  return next;
+function formatDate(date: Date) {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(date);
 }
 
-function makeId() {
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function getSeedTasks(today: string): Task[] {
-  return [
-    { id: 'thermo', title: 'Sketch thermodynamics map', note: 'Chapter 04 · concepts', minutes: 45, day: today, done: false, subject: 'Physics' },
-    { id: 'french', title: 'Review French irregular verbs', note: 'Anki deck · 24 cards', minutes: 25, day: today, done: false, subject: 'French' },
-    { id: 'limits', title: 'Problem set · limits', note: 'Questions 1—12', minutes: 50, day: today, done: true, subject: 'Maths' },
-    { id: 'republic', title: 'Read eight pages of The Republic', note: 'Book II · mark two passages', minutes: 30, day: today, done: false, subject: 'Reading' },
-    { id: 'review', title: 'Review lecture notes', note: 'Condense into one page', minutes: 35, day: dateKey(shiftDate(new Date(`${today}T12:00:00`), 1)), done: false, subject: 'History' },
-    { id: 'lab', title: 'Prepare lab questions', note: 'Bring three questions to seminar', minutes: 40, day: dateKey(shiftDate(new Date(`${today}T12:00:00`), 2)), done: false, subject: 'Physics' },
-    { id: 'essay', title: 'Shape the essay outline', note: 'Thesis + three supporting points', minutes: 45, day: dateKey(shiftDate(new Date(`${today}T12:00:00`), -1)), done: true, subject: 'Writing' },
-  ];
-}
-
-function readTasks(today: string): Task[] {
-  if (typeof window === 'undefined') return getSeedTasks(today);
+function readState(): LearningState {
+  const fallback: LearningState = { xp: 740, goalMinutes: 30, completed: ['daily-vocabulary'], reviewedWords: ['keep-in-mind'], dailyMinutes: {}, streak: 4 };
+  if (typeof window === 'undefined') return fallback;
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (!stored) return getSeedTasks(today);
-    const parsed = JSON.parse(stored) as Task[];
-    return Array.isArray(parsed) ? parsed : getSeedTasks(today);
+    if (!stored) return fallback;
+    const parsed = JSON.parse(stored) as Partial<LearningState>;
+    return {
+      ...fallback,
+      ...parsed,
+      completed: Array.isArray(parsed.completed) ? parsed.completed : fallback.completed,
+      reviewedWords: Array.isArray(parsed.reviewedWords) ? parsed.reviewedWords : fallback.reviewedWords,
+      dailyMinutes: parsed.dailyMinutes && typeof parsed.dailyMinutes === 'object' ? parsed.dailyMinutes : {},
+    };
   } catch {
-    return getSeedTasks(today);
+    return fallback;
   }
 }
 
-function formatDay(date: Date, includeYear = false) {
-  return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...(includeYear ? { year: 'numeric' } : {}) }).format(date);
+function LevelBadge({ level }: { level: Level }) {
+  return <span className={`level-badge level-${level.toLowerCase()}`}>{level}</span>;
 }
 
-function shortDate(date: Date) {
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date);
-}
-
-function NavItem({ active, icon, label, onClick, testId }: { active: boolean; icon: ReactNode; label: string; onClick: () => void; testId: string }) {
+function SectionHeader({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
   return (
-    <button className={`nav-button ${active ? 'active' : ''}`} onClick={onClick} data-testid={testId}>
-      {icon}
-      <span>{label}</span>
-    </button>
-  );
-}
-
-function DayPicker({ days, selectedDay, todayKey, onSelect }: { days: Date[]; selectedDay: string; todayKey: string; onSelect: (day: string) => void }) {
-  return (
-    <div className="week-days" data-testid="week-day-picker">
-      {days.map((day) => {
-        const key = dateKey(day);
-        return (
-          <button
-            className={`day-button ${selectedDay === key ? 'selected' : ''} ${todayKey === key ? 'today' : ''}`}
-            key={key}
-            onClick={() => onSelect(key)}
-            data-testid={`button-day-${key}`}
-            aria-label={`Select ${formatDay(day)}`}
-          >
-            <span className="day-name">{new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(day)}</span>
-            <span className="day-number">{day.getDate()}</span>
-            <span className="day-rule" />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function TaskRow({ task, onToggle, onDelete, onStart }: { task: Task; onToggle: () => void; onDelete: () => void; onStart: () => void }) {
-  return (
-    <div className={`planner-row ${task.done ? 'done' : ''}`} data-testid={`row-task-${task.id}`}>
-      <button className={`task-check ${task.done ? 'done' : ''}`} onClick={onToggle} data-testid={`button-complete-${task.id}`} aria-label={task.done ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}>
-        {task.done && <Check size={11} strokeWidth={3} />}
-      </button>
+    <div className="section-header reveal">
       <div>
-        <div className="planner-title">{task.title}</div>
-        <div className="planner-note">{task.note}</div>
+        <div className="eyebrow">{eyebrow}</div>
+        <h1>{title}</h1>
+        <p>{description}</p>
       </div>
-      <span className="tag">{task.subject}</span>
-      <span className="row-time">{task.minutes} min</span>
-      {!task.done && (
-        <button className="delete-button" onClick={onStart} data-testid={`button-start-${task.id}`} aria-label={`Start focus session for ${task.title}`}>
-          <Play size={13} fill="currentColor" />
-        </button>
-      )}
-      <button className="delete-button" onClick={onDelete} data-testid={`button-delete-${task.id}`} aria-label={`Delete ${task.title}`}>
-        <Trash2 size={14} />
-      </button>
+      {action}
     </div>
   );
 }
 
-function AddTaskDialog({ selectedDay, onClose, onAdd }: { selectedDay: string; onClose: () => void; onAdd: (task: Omit<Task, 'id' | 'day' | 'done'>) => void }) {
-  const [title, setTitle] = useState('');
-  const [note, setNote] = useState('');
-  const [subject, setSubject] = useState('Study');
-  const [minutes, setMinutes] = useState('30');
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!title.trim()) return;
-    onAdd({ title: title.trim(), note: note.trim() || 'A small step for today', subject: subject.trim() || 'Study', minutes: Math.max(5, Number(minutes) || 30) });
-  }
-
+function TextDetail({ text, onBack, onAnswer, quizChoices }: { text: LearningText; onBack: () => void; onAnswer: (question: QuizQuestion, option: string) => void; quizChoices: Record<string, string> }) {
   return (
-    <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <form className="dialog" onSubmit={submit} data-testid="form-add-task">
-        <div className="dialog-header">
-          <div>
-            <div className="eyebrow">New entry · {shortDate(new Date(`${selectedDay}T12:00:00`))}</div>
-            <h2>Add to the page</h2>
-          </div>
-          <button className="dialog-close" type="button" onClick={onClose} data-testid="button-close-dialog" aria-label="Close add task dialog"><X size={18} /></button>
+    <div className="detail-view reveal">
+      <button className="back-button" onClick={onBack} data-testid="button-back-to-library"><ArrowLeft size={15} /> Back to library</button>
+      <div className="detail-heading">
+        <div>
+          <div className="eyebrow">{text.topic} · {text.minutes} min</div>
+          <div className="detail-title-row"><h1>{text.title}</h1><LevelBadge level={text.level} /></div>
+          <p className="detail-description">{text.description}</p>
         </div>
-        <div className="field">
-          <label htmlFor="task-title">What deserves your attention?</label>
-          <input id="task-title" autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Outline the lab report" data-testid="input-task-title" />
+        <div className="read-stamp"><BookOpen size={17} /><span>Offline text</span></div>
+      </div>
+      <article className="reading-paper paper-card">
+        {text.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        <div className="word-notes">
+          <div className="eyebrow">Words to notice</div>
+          <div className="word-note-list">{text.words.map((word) => <span key={word}>{word}</span>)}</div>
         </div>
-        <div className="field">
-          <label htmlFor="task-note">A little context</label>
-          <input id="task-note" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Chapter, pages, or a useful nudge" data-testid="input-task-note" />
+      </article>
+      <section className="comprehension-block">
+        <div className="eyebrow">Check your understanding</div>
+        <h2>Two questions, no pressure.</h2>
+        <div className="quiz-list">
+          {text.questions.map((question, index) => {
+            const selected = quizChoices[question.id];
+            const correct = selected === question.answer;
+            return (
+              <div className="quiz-card paper-card" key={question.id} data-testid={`card-reading-question-${index}`}>
+                <div className="quiz-number">0{index + 1}</div>
+                <div className="quiz-content">
+                  <h3>{question.prompt}</h3>
+                  <div className="quiz-options">
+                    {question.options.map((option) => (
+                      <button
+                        key={option}
+                        className={`quiz-option ${selected === option ? (correct ? 'correct' : 'wrong') : ''}`}
+                        onClick={() => onAnswer(question, option)}
+                        data-testid={`button-answer-${question.id}-${option.slice(0, 8).replace(/\s/g, '-')}`}
+                      >
+                        <span>{option}</span>{selected === option && <Check size={14} />}
+                      </button>
+                    ))}
+                  </div>
+                  {selected && <p className={`quiz-feedback ${correct ? 'feedback-correct' : 'feedback-wrong'}`}>{correct ? `Correct. ${question.explanation}` : `Not quite. ${question.explanation}`}</p>}
+                </div>
+              </div>
+            );
+          })}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px', gap: 12 }}>
-          <div className="field">
-            <label htmlFor="task-subject">Subject</label>
-            <input id="task-subject" value={subject} onChange={(event) => setSubject(event.target.value)} data-testid="input-task-subject" />
-          </div>
-          <div className="field">
-            <label htmlFor="task-minutes">Minutes</label>
-            <input id="task-minutes" type="number" min="5" step="5" value={minutes} onChange={(event) => setMinutes(event.target.value)} data-testid="input-task-minutes" />
-          </div>
-        </div>
-        <div className="dialog-actions">
-          <button className="secondary-button" type="button" onClick={onClose} data-testid="button-cancel-task">Not now</button>
-          <button className="primary-button" type="submit" data-testid="button-save-task"><Plus size={15} /> Add session</button>
-        </div>
-      </form>
+      </section>
     </div>
   );
 }
@@ -191,209 +406,398 @@ function AddTaskDialog({ selectedDay, onClose, onAdd }: { selectedDay: string; o
 function StudyApp() {
   const now = useMemo(() => new Date(), []);
   const todayKey = dateKey(now);
-  const weekDays = useMemo(() => [-2, -1, 0, 1, 2, 3, 4].map((offset) => shiftDate(now, offset)), [now]);
-  const [view, setView] = useState<View>('overview');
+  const [section, setSection] = useState<Section>('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [selectedDay, setSelectedDay] = useState(todayKey);
-  const [tasks, setTasks] = useState<Task[]>(() => readTasks(todayKey));
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [learning, setLearning] = useState<LearningState>(() => readState());
   const [notice, setNotice] = useState('');
-  const [timerSeconds, setTimerSeconds] = useState(25 * 60);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerTaskId, setTimerTaskId] = useState<string | null>(null);
+  const [levelFilter, setLevelFilter] = useState<Level | 'All'>('All');
+  const [selectedReading, setSelectedReading] = useState<LearningText | null>(null);
+  const [selectedHistory, setSelectedHistory] = useState<LearningText | null>(null);
+  const [quizChoices, setQuizChoices] = useState<Record<string, string>>({});
+  const [vocabularyIndex, setVocabularyIndex] = useState(0);
+  const [vocabularyRevealed, setVocabularyRevealed] = useState(false);
+  const [listeningSpeed, setListeningSpeed] = useState(0.9);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speakingSeconds, setSpeakingSeconds] = useState(120);
+  const [speakingPromptIndex, setSpeakingPromptIndex] = useState(0);
+  const [gameIndex, setGameIndex] = useState(0);
+  const [gameChoice, setGameChoice] = useState('');
 
   useEffect(() => {
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); } catch { setNotice('Your page is safe for this session, but could not be saved locally.'); }
-  }, [tasks]);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(learning));
+    } catch {
+      setNotice('Your progress is safe for this session, but could not be saved locally.');
+    }
+  }, [learning]);
 
   useEffect(() => {
-    if (!timerRunning) return;
+    if (!isSpeaking) return;
     const interval = window.setInterval(() => {
-      setTimerSeconds((seconds) => {
+      setSpeakingSeconds((seconds) => {
         if (seconds <= 1) {
-          setTimerRunning(false);
-          setNotice('Focus block complete. Take a clear, proper pause.');
-          return 25 * 60;
+          setIsSpeaking(false);
+          awardActivity('speaking-timed', 4, 35);
+          setNotice('Speaking practice complete. Your ideas count, even when the sentence is still growing.');
+          return 120;
         }
         return seconds - 1;
       });
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [timerRunning]);
+  }, [isSpeaking]);
 
-  const selectedTasks = tasks.filter((task) => task.day === selectedDay);
-  const todayTasks = tasks.filter((task) => task.day === todayKey);
-  const selectedCompleted = selectedTasks.filter((task) => task.done).length;
-  const totalCompleted = tasks.filter((task) => task.done).length;
-  const completedMinutes = tasks.filter((task) => task.done).reduce((sum, task) => sum + task.minutes, 0);
-  const selectedProgress = selectedTasks.length ? Math.round((selectedCompleted / selectedTasks.length) * 100) : 0;
-  const timerTask = tasks.find((task) => task.id === timerTaskId);
-  const selectedDate = new Date(`${selectedDay}T12:00:00`);
-  const timerLabel = `${String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:${String(timerSeconds % 60).padStart(2, '0')}`;
-  const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening';
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
-  function changeView(nextView: View) {
-    setView(nextView);
-    setMobileMenuOpen(false);
+  const todayMinutes = learning.dailyMinutes[todayKey] ?? 0;
+  const goalPercent = Math.min(100, Math.round((todayMinutes / learning.goalMinutes) * 100));
+  const currentVocabulary = vocabularyWords[vocabularyIndex % vocabularyWords.length];
+  const currentPrompt = speakingPrompts[speakingPromptIndex];
+  const currentGame = gameQuestions[gameIndex];
+  const levelName = learning.xp < 400 ? 'Starting out' : learning.xp < 900 ? 'Steady learner' : learning.xp < 1600 ? 'Confident learner' : 'Independent learner';
+  const xpInLevel = learning.xp % 1000;
+  const xpPercent = Math.round((xpInLevel / 1000) * 100);
+
+  function awardActivity(id: string, minutes: number, xp: number) {
+    if (learning.completed.includes(id)) return;
+    setLearning((current) => ({
+      ...current,
+      xp: current.xp + xp,
+      completed: [...current.completed, id],
+      dailyMinutes: { ...current.dailyMinutes, [todayKey]: (current.dailyMinutes[todayKey] ?? 0) + minutes },
+    }));
+    setNotice(`+${xp} XP · A little more English is now part of your day.`);
   }
 
-  function selectDay(day: string) {
-    setSelectedDay(day);
+  function changeSection(next: Section) {
+    setSection(next);
+    setMobileMenuOpen(false);
+    setSelectedReading(null);
+    setSelectedHistory(null);
     setNotice('');
   }
 
-  function toggleTask(id: string) {
-    setTasks((current) => current.map((task) => task.id === id ? { ...task, done: !task.done } : task));
-    const task = tasks.find((item) => item.id === id);
-    if (task && !task.done) setNotice('Marked complete — one clear thing off the page.');
+  function answerQuestion(question: QuizQuestion, option: string) {
+    setQuizChoices((current) => ({ ...current, [question.id]: option }));
+    if (option === question.answer) awardActivity(`quiz:${question.id}`, 2, 18);
   }
 
-  function deleteTask(id: string) {
-    const task = tasks.find((item) => item.id === id);
-    if (task && window.confirm(`Remove “${task.title}” from your plan?`)) {
-      setTasks((current) => current.filter((item) => item.id !== id));
-      if (timerTaskId === id) stopTimer();
-      setNotice('Session removed from the page.');
+  function answerGame(option: string) {
+    setGameChoice(option);
+    if (option === currentGame.answer) awardActivity(`game:${gameIndex}`, 3, 20);
+  }
+
+  function readAloud(text: string) {
+    if (!('speechSynthesis' in window)) {
+      setNotice('Your browser does not offer offline read-aloud, but the transcript is ready below.');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = listeningSpeed;
+    utterance.onend = () => setNotice('Listening finished. Read the transcript once more and notice one new phrase.');
+    window.speechSynthesis.speak(utterance);
+    setNotice('Listening now. Let the sentence arrive before you translate it.');
+  }
+
+  function toggleSpeaking() {
+    if (isSpeaking) {
+      setIsSpeaking(false);
+    } else {
+      setIsSpeaking(true);
+      setNotice('Two minutes for your voice. Keep going when the sentence feels imperfect.');
     }
   }
 
-  function addTask(data: Omit<Task, 'id' | 'day' | 'done'>) {
-    setTasks((current) => [...current, { ...data, id: makeId(), day: selectedDay, done: false }]);
-    setDialogOpen(false);
-    setNotice('Added to your plan. Start small and stay with it.');
-  }
-
-  function startTimer(taskId?: string) {
-    const id = taskId ?? selectedTasks.find((task) => !task.done)?.id;
-    setTimerTaskId(id ?? null);
-    setTimerSeconds(25 * 60);
-    setTimerRunning(true);
-    setNotice('Your next 25 minutes are spoken for.');
-  }
-
-  function stopTimer() {
-    setTimerRunning(false);
-    setTimerTaskId(null);
-    setTimerSeconds(25 * 60);
+  function resetSpeaking() {
+    setIsSpeaking(false);
+    setSpeakingSeconds(120);
   }
 
   function renderNav(mobile = false) {
     return (
       <nav className={mobile ? 'mobile-menu' : 'nav-list'} aria-label="Main navigation">
-        <NavItem active={view === 'overview'} icon={<LayoutDashboard size={16} />} label="Today" onClick={() => changeView('overview')} testId="nav-today" />
-        <NavItem active={view === 'planner'} icon={<CalendarDays size={16} />} label="Planner" onClick={() => changeView('planner')} testId="nav-planner" />
-        <NavItem active={view === 'progress'} icon={<TrendingUp size={16} />} label="Progress" onClick={() => changeView('progress')} testId="nav-progress" />
+        <div className="nav-label">{mobile ? 'Learn' : 'Your learning desk'}</div>
+        {navItems.map(({ id, label, icon: Icon }) => (
+          <button className={`nav-button ${section === id ? 'active' : ''}`} key={id} onClick={() => changeSection(id)} data-testid={`nav-${id}`}>
+            <Icon size={16} /><span>{label}</span>
+            {id === 'progress' && <span className="nav-xp">{learning.xp} XP</span>}
+          </button>
+        ))}
       </nav>
     );
   }
 
-  function renderFocusCard() {
+  function renderTopline() {
+    const currentLabel = navItems.find((item) => item.id === section)?.label ?? 'Overview';
     return (
-      <section className="focus-card paper-card reveal delay-1" data-testid="card-focus-session">
-        <div className="card-kicker"><span className="kicker-dot" /> {timerRunning ? 'In focus' : 'Next session'}</div>
-        <h2>{timerRunning ? timerTask?.title ?? 'A quiet block for your work' : 'Make room for one good hour.'}</h2>
-        <p>{timerRunning ? 'Keep this window small. The only job is to stay with the next line.' : 'Choose a task from the page and give it your undivided attention. Momentum likes a beginning.'}</p>
-        <div className="focus-controls">
-          {timerRunning ? (
-            <button className="focus-button" onClick={() => setTimerRunning(false)} data-testid="button-pause-timer"><Pause size={14} fill="currentColor" /> Pause</button>
-          ) : (
-            <button className="focus-button" onClick={() => startTimer()} data-testid="button-start-timer"><Play size={14} fill="currentColor" /> Begin focus</button>
-          )}
-          <button className="focus-button ghost-light" onClick={stopTimer} data-testid="button-reset-timer"><RotateCcw size={14} /> Reset</button>
+      <div className="topline reveal">
+        <div>
+          <div className="eyebrow">Your English practice · {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(now)}</div>
+          <h1 className="page-title">{section === 'home' ? 'Good afternoon, Hawkar.' : currentLabel}</h1>
+          <p className="page-intro">{section === 'home' ? 'A little structure for the English you want to carry into the world.' : 'Small, useful practice that stays with you.'}</p>
         </div>
-        <div className={`timer-display ${timerRunning ? 'is-running' : ''}`} data-testid="text-timer">{timerLabel}</div>
+        <div className="topline-pills">
+          <div className="xp-pill"><Star size={14} fill="currentColor" /> {learning.xp} XP</div>
+          <div className="date-chip"><Clock3 size={14} /> {formatDate(now)}</div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderGoalCard() {
+    return (
+      <section className="goal-card paper-card reveal delay-1" data-testid="card-daily-goal">
+        <div className="card-kicker"><span className="kicker-dot" /> Today’s learning goal</div>
+        <div className="goal-card-main">
+          <div className="goal-ring" style={{ ['--progress' as string]: `${goalPercent * 3.6}deg` }}><div><strong>{todayMinutes}</strong><span>/ {learning.goalMinutes} min</span></div></div>
+          <div>
+            <h2>{goalPercent >= 100 ? 'Your goal is complete.' : 'Make room for one good session.'}</h2>
+            <p>{goalPercent >= 100 ? 'You showed up for your English today. Come back tomorrow with the same gentle confidence.' : 'Read, listen, speak, or review a few words. The goal is a direction, not a test.'}</p>
+          </div>
+        </div>
+        <div className="goal-actions">
+          {[20, 30, 45].map((minutes) => <button className={`goal-choice ${learning.goalMinutes === minutes ? 'selected' : ''}`} key={minutes} onClick={() => setLearning((current) => ({ ...current, goalMinutes: minutes }))} data-testid={`button-goal-${minutes}`}>{minutes} min</button>)}
+          <button className="light-button" onClick={() => changeSection('reading')} data-testid="button-start-learning"><Play size={13} fill="currentColor" /> Start learning</button>
+        </div>
       </section>
     );
   }
 
-  function renderTodayCard() {
-    const dayLabel = selectedDay === todayKey ? 'Today' : new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(selectedDate);
-    return (
-      <section className="today-card paper-card reveal delay-2" data-testid="card-day-progress">
-        <div className="section-heading">
-          <h2>{dayLabel}</h2>
-          <span>{selectedTasks.length} sessions</span>
-        </div>
-        <div className="progress-track"><div className="progress-fill" style={{ width: `${selectedProgress}%` }} /></div>
-        <div className="progress-meta"><span>{selectedProgress === 100 ? 'Page complete' : 'Page progress'}</span><strong data-testid="text-day-progress">{selectedProgress}%</strong></div>
-        <div className="today-list">
-          {selectedTasks.slice(0, 3).map((task) => (
-            <div className={`tiny-task ${task.done ? 'done' : ''}`} key={task.id} data-testid={`item-today-task-${task.id}`}>
-              <button className={`task-check ${task.done ? 'done' : ''}`} onClick={() => toggleTask(task.id)} data-testid={`button-today-complete-${task.id}`} aria-label={task.done ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}>{task.done && <Check size={11} strokeWidth={3} />}</button>
-              <span className="task-title">{task.title}</span><span className="task-time">{task.minutes}m</span>
-            </div>
-          ))}
-          {selectedTasks.length === 0 && <div className="empty-state" style={{ padding: '16px 8px', border: 0 }}><Sparkles size={18} /><p style={{ margin: 0 }}>A blank page can be a kind beginning.</p></div>}
-        </div>
-        <button className="quiet-button" onClick={() => changeView('planner')} data-testid="button-open-planner">Open full planner <ChevronRight size={12} style={{ verticalAlign: '-2px' }} /></button>
-      </section>
-    );
-  }
-
-  function overview() {
+  function renderHome() {
+    const activities = [
+      { id: 'daily-reading', title: 'Read a short story', detail: 'The library with a yellow door', meta: 'A2 · 5 min', icon: BookOpen, section: 'reading' as Section, minutes: 5, xp: 30 },
+      { id: 'daily-listening', title: 'Listen for a phrase', detail: 'A slower morning', meta: 'A2 · 4 min', icon: Headphones, section: 'listening' as Section, minutes: 4, xp: 25 },
+      { id: 'daily-vocabulary', title: 'Review useful chunks', detail: 'make room for · come across', meta: 'B1 · 6 min', icon: Languages, section: 'vocabulary' as Section, minutes: 6, xp: 25 },
+    ];
     return (
       <>
-        <div className="topline reveal">
-          <div><div className="eyebrow">Your study journal · {shortDate(now)}</div><h1 className="page-title">{greeting}, Hawkar.</h1><p className="page-intro">A little structure for the work that matters today.</p></div>
-          <div className="date-chip" data-testid="text-current-date"><Clock3 size={14} /> {formatDay(now)}</div>
-        </div>
+        {renderTopline()}
         {notice && <div className="notice reveal" data-testid="status-notice">{notice}</div>}
-        <div className="dashboard-grid">{renderFocusCard()}{renderTodayCard()}</div>
-        <div className="lower-grid">
-          <section className="week-card paper-card reveal delay-2" data-testid="card-week">
-            <div className="section-heading"><h2>Find your rhythm</h2><span>Choose a page to open</span></div>
-            <DayPicker days={weekDays} selectedDay={selectedDay} todayKey={todayKey} onSelect={selectDay} />
+        <div className="home-grid">
+          {renderGoalCard()}
+          <section className="welcome-card paper-card reveal delay-2">
+            <div className="card-kicker"><Sparkles size={14} /> A free place to begin</div>
+            <h2>English is a practice, not a performance.</h2>
+            <p>Everything here works offline and stays on this device. No account, paywall, or subscription—just a few useful pages to return to.</p>
+            <div className="welcome-foot"><span><Check size={13} /> {learning.streak} day rhythm</span><span><Flame size={13} /> Level {Math.floor(learning.xp / 1000) + 1}</span></div>
           </section>
-          <section className="momentum-card paper-card reveal delay-3" data-testid="card-momentum">
-            <div className="section-heading"><h2>Quiet momentum</h2><span><Flame size={12} style={{ verticalAlign: '-2px' }} /> 7 day view</span></div>
-            <div className="momentum-score"><strong data-testid="text-momentum-score">{Math.min(100, 34 + totalCompleted * 7)}%</strong><span>of your planned<br />sessions kept</span></div>
-            <div className="mini-bars" aria-label="Seven day momentum bars">{[28, 52, 39, 72, 48, 86, Math.max(18, selectedProgress)].map((height, index) => <span className="mini-bar" key={index} style={{ height: `${height}%` }} />)}</div>
-            <div className="momentum-foot"><span>last monday</span><span>this morning</span></div>
+        </div>
+        <div className="home-lower-grid">
+          <section className="path-card paper-card reveal delay-2">
+            <div className="section-heading"><div><div className="eyebrow">A gentle path for today</div><h2>Choose one thing.</h2></div><span>{activities.filter((activity) => learning.completed.includes(activity.id)).length}/3 done</span></div>
+            <div className="activity-list">
+              {activities.map((activity) => {
+                const done = learning.completed.includes(activity.id);
+                const Icon = activity.icon;
+                return (
+                  <button className={`activity-row ${done ? 'done' : ''}`} key={activity.id} onClick={() => changeSection(activity.section)} data-testid={`button-activity-${activity.id}`}>
+                    <span className="activity-icon"><Icon size={17} /></span>
+                    <span className="activity-copy"><strong>{activity.title}</strong><small>{activity.detail}</small></span>
+                    <span className="activity-meta"><span>{activity.meta}</span>{done ? <Check size={15} /> : <ChevronRight size={15} />}</span>
+                  </button>
+                );
+              })}
+            </div>
           </section>
+          <section className="phrase-card paper-card reveal delay-3">
+            <div className="card-kicker"><span className="kicker-dot" /> Phrase to carry</div>
+            <blockquote>“Take your time. The idea is still worth saying.”</blockquote>
+            <p><strong>take your time</strong> · a kind way to say “you do not need to hurry.”</p>
+            <button className="quiet-button" onClick={() => changeSection('vocabulary')} data-testid="button-open-vocabulary">Open vocabulary <ChevronRight size={12} /></button>
+          </section>
+        </div>
+        <section className="featured-section reveal delay-3">
+          <div className="section-heading"><div><div className="eyebrow">Open a page</div><h2>Texts for curious minds.</h2></div><button className="quiet-button" onClick={() => changeSection('reading')} data-testid="button-view-all-reading">View all reading <ChevronRight size={12} /></button></div>
+          <div className="featured-grid">
+            {[readingTexts[1], historyTexts[1]].map((text) => (
+              <button className="featured-card paper-card" key={text.id} onClick={() => { text.topic === 'Philosophy' ? setSelectedHistory(text) : setSelectedReading(text); setSection(text.topic === 'Philosophy' ? 'history' : 'reading'); }} data-testid={`button-featured-${text.id}`}>
+                <div className="featured-top"><LevelBadge level={text.level} /><span>{text.minutes} min</span></div>
+                <h3>{text.title}</h3>
+                <p>{text.description}</p>
+                <span className="featured-link">Read offline <ArrowLeft size={13} /></span>
+              </button>
+            ))}
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  function renderReading() {
+    if (selectedReading) return <TextDetail text={selectedReading} onBack={() => setSelectedReading(null)} onAnswer={answerQuestion} quizChoices={quizChoices} />;
+    const filtered = readingTexts.filter((text) => levelFilter === 'All' || text.level === levelFilter);
+    return (
+      <>
+        <SectionHeader eyebrow="Stories, essays, and ideas" title="Read at your own pace." description="Short texts with level labels, useful words, and questions that reward attention." action={<button className="offline-badge" data-testid="status-reading-offline"><BookOpen size={14} /> Works offline</button>} />
+        {notice && <div className="notice reveal" data-testid="status-reading-notice">{notice}</div>}
+        <div className="filter-row" data-testid="reading-level-filters">{levels.map((level) => <button className={`filter-chip ${levelFilter === level ? 'selected' : ''}`} key={level} onClick={() => setLevelFilter(level)} data-testid={`button-reading-filter-${level}`}>{level === 'All' ? 'All levels' : level}</button>)}</div>
+        <div className="library-grid reveal delay-1">
+          {filtered.map((text) => {
+            const done = learning.completed.includes(`reading:${text.id}`);
+            return (
+              <button className={`library-card paper-card ${done ? 'completed-card' : ''}`} key={text.id} onClick={() => setSelectedReading(text)} data-testid={`button-open-reading-${text.id}`}>
+                <div className="library-top"><LevelBadge level={text.level} /><span>{text.minutes} min</span></div>
+                <h2>{text.title}</h2><p>{text.description}</p>
+                <div className="library-bottom"><span>{done ? <><Check size={13} /> Read today</> : <><BookOpen size={13} /> {text.topic}</>}</span><ChevronRight size={16} /></div>
+              </button>
+            );
+          })}
+        </div>
+        <div className="tip-banner reveal delay-2"><Sparkles size={18} /><span><strong>Reading tip:</strong> Do not stop for every unknown word. Read once for the feeling, then return for the detail.</span></div>
+      </>
+    );
+  }
+
+  function renderListening() {
+    return (
+      <>
+        <SectionHeader eyebrow="Your browser as a tiny language lab" title="Listen for the shape of a sentence." description="Offline-friendly listening practice using your device’s built-in voice. Read the transcript after you listen." action={<div className="speed-picker"><span>Voice speed</span>{[0.75, 0.9, 1].map((speed) => <button className={listeningSpeed === speed ? 'selected' : ''} onClick={() => setListeningSpeed(speed)} key={speed} data-testid={`button-speed-${speed}`}>{speed}×</button>)}</div>} />
+        {notice && <div className="notice reveal" data-testid="status-listening-notice">{notice}</div>}
+        <div className="listening-grid reveal delay-1">
+          {listeningLessons.map((lesson) => {
+            const done = learning.completed.includes(`listening:${lesson.id}`);
+            return (
+              <article className="listening-card paper-card" key={lesson.id} data-testid={`card-listening-${lesson.id}`}>
+                <div className="library-top"><LevelBadge level={lesson.level} /><span>{lesson.minutes} min</span></div>
+                <h2>{lesson.title}</h2><p>{lesson.description}</p>
+                <div className="transcript-box"><div className="eyebrow">Transcript</div><p>{lesson.transcript}</p></div>
+                <div className="phrase-row">{lesson.phrases.map((phrase) => <span key={phrase}>{phrase}</span>)}</div>
+                <div className="listening-actions">
+                  <button className="primary-button" onClick={() => { readAloud(lesson.transcript); awardActivity(`listening:${lesson.id}`, lesson.minutes, 25); }} data-testid={`button-play-listening-${lesson.id}`}><Volume2 size={15} /> Read aloud</button>
+                  <span className={`done-note ${done ? 'is-done' : ''}`}>{done ? <><Check size={13} /> Practised</> : 'Free · no account needed'}</span>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        <div className="tip-banner reveal delay-2"><Headphones size={18} /><span><strong>Listening tip:</strong> On the second listen, catch one chunk rather than translating every word.</span></div>
+      </>
+    );
+  }
+
+  function renderVocabulary() {
+    const word = currentVocabulary;
+    const known = learning.reviewedWords.includes(word.id);
+    return (
+      <>
+        <SectionHeader eyebrow="Words are easier in company" title="Build a vocabulary you can use." description="Review useful chunks, see them in a real sentence, and keep the words that feel ready." action={<div className="vocab-count"><Languages size={14} /> {learning.reviewedWords.length}/{vocabularyWords.length} reviewed</div>} />
+        {notice && <div className="notice reveal" data-testid="status-vocabulary-notice">{notice}</div>}
+        <div className="vocabulary-layout reveal delay-1">
+          <section className="flashcard paper-card" data-testid="card-vocabulary">
+            <div className="flashcard-top"><span className="eyebrow">Word {String((vocabularyIndex % vocabularyWords.length) + 1).padStart(2, '0')} of {vocabularyWords.length}</span><LevelBadge level={word.level} /></div>
+            <div className="word-face">
+              <div className="word-sound"><button onClick={() => readAloud(word.word)} aria-label={`Hear ${word.word}`} data-testid="button-hear-word"><Volume2 size={16} /></button></div>
+              <h2>{word.word}</h2>
+              <p>{vocabularyRevealed ? word.definition : 'What does this mean?'}</p>
+            </div>
+            {vocabularyRevealed && <div className="word-example"><div><span className="eyebrow">Useful chunk</span><strong>{word.chunk}</strong></div><div><span className="eyebrow">In a sentence</span><p>“{word.sentence}”</p></div></div>}
+            <div className="flashcard-actions">
+              {!vocabularyRevealed ? <button className="primary-button" onClick={() => setVocabularyRevealed(true)} data-testid="button-reveal-word">Reveal meaning <ChevronRight size={14} /></button> : <><button className="secondary-button" onClick={() => { setVocabularyRevealed(false); setVocabularyIndex((index) => index + 1); }} data-testid="button-review-again">Review again</button><button className="primary-button" onClick={() => { setLearning((current) => ({ ...current, reviewedWords: current.reviewedWords.includes(word.id) ? current.reviewedWords : [...current.reviewedWords, word.id] })); awardActivity(`vocabulary:${word.id}`, 3, 12); setVocabularyRevealed(false); setVocabularyIndex((index) => index + 1); }} data-testid="button-know-word"><Check size={15} /> I know it</button></>}
+            </div>
+            {known && <div className="known-note"><Check size={13} /> You have reviewed this word before. Seeing it again is useful.</div>}
+          </section>
+          <aside className="vocab-aside">
+            <div className="aside-card paper-card"><div className="card-kicker"><Sparkles size={14} /> Why chunks?</div><h2>Store words with their neighbours.</h2><p>Native speakers remember phrases as small pieces. “Make room for” is easier to reach for than a lonely word like “room”.</p><div className="aside-rule" /><span className="aside-stat"><strong>12 XP</strong> for each new useful word</span></div>
+            <div className="mini-level-card"><span className="eyebrow">Suggested next</span><strong>Read at B1</strong><p>Words become durable when you meet them in a story.</p><button className="quiet-button" onClick={() => changeSection('reading')} data-testid="button-vocabulary-to-reading">Find a story <ChevronRight size={12} /></button></div>
+          </aside>
         </div>
       </>
     );
   }
 
-  function planner() {
+  function renderSpeaking() {
+    const timerLabel = `${String(Math.floor(speakingSeconds / 60)).padStart(2, '0')}:${String(speakingSeconds % 60).padStart(2, '0')}`;
     return (
       <>
-        <div className="view-header reveal"><div><div className="eyebrow">The working page</div><h1>Planner</h1><p className="page-intro">Put the next few steps somewhere you can see them.</p></div><button className="primary-button" onClick={() => setDialogOpen(true)} data-testid="button-add-task"><Plus size={16} /> Add session</button></div>
-        {notice && <div className="notice reveal" data-testid="status-planner-notice">{notice}</div>}
-        <div className="day-tabs" data-testid="planner-day-tabs"><DayPicker days={weekDays} selectedDay={selectedDay} todayKey={todayKey} onSelect={selectDay} /></div>
-        <div className="planner-list reveal delay-1">
-          {selectedTasks.length > 0 ? selectedTasks.map((task) => <TaskRow key={task.id} task={task} onToggle={() => toggleTask(task.id)} onDelete={() => deleteTask(task.id)} onStart={() => startTimer(task.id)} />) : <div className="empty-state"><Sparkles size={23} /><h3>Leave some margin here.</h3><p>There is nothing planned for this day yet. Add one thoughtful session, not ten vague ones.</p><button className="primary-button" onClick={() => setDialogOpen(true)} data-testid="button-add-empty-session"><Plus size={15} /> Add a session</button></div>}
+        <SectionHeader eyebrow="Your voice belongs here" title="Speak before it feels perfect." description="Use a prompt, give yourself two minutes, and practise making meaning out loud. No recording and no judgement." action={<div className="offline-badge"><Mic2 size={14} /> Private by design</div>} />
+        {notice && <div className="notice reveal" data-testid="status-speaking-notice">{notice}</div>}
+        <div className="speaking-grid reveal delay-1">
+          <section className="speaking-card paper-card">
+            <div className="speaking-card-top"><LevelBadge level={currentPrompt.level as Level} /><span>2 min practice</span></div>
+            <h2>{currentPrompt.title}</h2>
+            <p className="speaking-prompt">{currentPrompt.prompt}</p>
+            <div className={`speaking-timer ${isSpeaking ? 'running' : ''}`}><span>{timerLabel}</span><small>{isSpeaking ? 'Keep going' : 'Ready when you are'}</small></div>
+            <div className="speaking-actions">
+              <button className="primary-button" onClick={toggleSpeaking} data-testid="button-speaking-timer">{isSpeaking ? <><Pause size={15} /> Pause</> : <><Play size={15} fill="currentColor" /> Start speaking</>}</button>
+              <button className="secondary-button" onClick={resetSpeaking} data-testid="button-reset-speaking"><RotateCcw size={14} /> Reset</button>
+            </div>
+          </section>
+          <aside className="speaking-aside">
+            <div className="aside-card paper-card"><div className="card-kicker"><Sparkles size={14} /> A kind rule</div><h2>Keep the sentence moving.</h2><p>If a word disappears, describe it another way. Communication is not a memory test.</p></div>
+            <button className="prompt-switch paper-card" onClick={() => { setSpeakingPromptIndex((index) => (index + 1) % speakingPrompts.length); resetSpeaking(); }} data-testid="button-next-speaking-prompt"><RotateCcw size={15} /><span><strong>Try another prompt</strong><small>Change the shape of your practice</small></span><ChevronRight size={15} /></button>
+          </aside>
+        </div>
+        <div className="speaking-footnote"><Target size={15} /><span>When the timer ends, you earn 35 XP once per day. Your voice does not leave this device.</span></div>
+      </>
+    );
+  }
+
+  function renderHistory() {
+    if (selectedHistory) return <TextDetail text={selectedHistory} onBack={() => setSelectedHistory(null)} onAnswer={answerQuestion} quizChoices={quizChoices} />;
+    const filtered = historyTexts.filter((text) => levelFilter === 'All' || text.level === levelFilter);
+    return (
+      <>
+        <SectionHeader eyebrow="Ideas with a longer echo" title="History, philosophy, and the human question." description="Read accessible texts about how people travelled, thought, built, argued, and changed their minds." />
+        {notice && <div className="notice reveal" data-testid="status-history-notice">{notice}</div>}
+        <div className="filter-row" data-testid="history-level-filters">{levels.map((level) => <button className={`filter-chip ${levelFilter === level ? 'selected' : ''}`} key={level} onClick={() => setLevelFilter(level)} data-testid={`button-history-filter-${level}`}>{level === 'All' ? 'All levels' : level}</button>)}</div>
+        <div className="library-grid history-grid reveal delay-1">
+          {filtered.map((text) => <button className="library-card paper-card history-card" key={text.id} onClick={() => setSelectedHistory(text)} data-testid={`button-open-history-${text.id}`}><div className="history-mark"><Landmark size={19} /></div><div className="library-top"><LevelBadge level={text.level} /><span>{text.minutes} min</span></div><h2>{text.title}</h2><p>{text.description}</p><div className="library-bottom"><span>{text.topic}</span><ChevronRight size={16} /></div></button>)}
+        </div>
+        <div className="history-note reveal delay-2"><Landmark size={17} /><span><strong>Read like a traveller.</strong> Notice which ideas feel familiar, which feel strange, and what the author assumes you already know.</span></div>
+      </>
+    );
+  }
+
+  function renderGames() {
+    const correct = gameChoice === currentGame.answer;
+    return (
+      <>
+        <SectionHeader eyebrow="Play with the language" title="Chess, games, and useful thinking." description="A small place for strategy, collocations, and the kind of focus that feels like play." action={<div className="offline-badge"><Gamepad2 size={14} /> Free mini-games</div>} />
+        {notice && <div className="notice reveal" data-testid="status-games-notice">{notice}</div>}
+        <div className="games-grid reveal delay-1">
+          <section className="game-card paper-card">
+            <div className="game-card-top"><span className="game-icon"><Gamepad2 size={20} /></span><span className="eyebrow">English on the board · 0{gameIndex + 1}/03</span></div>
+            <h2>{currentGame.prompt}</h2>
+            <div className="game-options">{currentGame.options.map((option) => <button className={`game-option ${gameChoice === option ? (correct ? 'correct' : 'wrong') : ''}`} key={option} onClick={() => answerGame(option)} data-testid={`button-game-option-${option.slice(0, 8).replace(/\s/g, '-')}`}><span>{option}</span>{gameChoice === option && <Check size={15} />}</button>)}</div>
+            {gameChoice && <p className={`quiz-feedback ${correct ? 'feedback-correct' : 'feedback-wrong'}`}>{correct ? `Correct. ${currentGame.explanation}` : `Not quite. ${currentGame.explanation}`}</p>}
+            <button className="quiet-button game-next" onClick={() => { setGameIndex((index) => (index + 1) % gameQuestions.length); setGameChoice(''); }} data-testid="button-next-game">Next challenge <ChevronRight size={12} /></button>
+          </section>
+          <div className="game-side-stack">
+            <div className="chess-card paper-card"><div className="chess-board" aria-hidden="true">{Array.from({ length: 16 }).map((_, index) => <span className={index % 2 === Math.floor(index / 4) % 2 ? 'light-square' : 'dark-square'} key={index}>{index === 1 ? '♞' : index === 14 ? '♟' : ''}</span>)}</div><div><div className="eyebrow">Chess vocabulary</div><h3>Develop your pieces.</h3><p>One active move can teach you a word and change a position.</p></div></div>
+            <div className="game-quote paper-card"><Trophy size={17} /><p>“The best move is the one you can explain.”</p></div>
+          </div>
         </div>
       </>
     );
   }
 
-  function progress() {
-    const dayCompleted = todayTasks.filter((task) => task.done).length;
-    const weeklyMinutes = tasks.filter((task) => task.done).reduce((sum, task) => sum + task.minutes, 0);
+  function renderProgress() {
+    const recentMinutes = [18, 26, 12, 34, 22, 41, todayMinutes];
+    const skills = [
+      { label: 'Reading', value: Math.min(100, 38 + learning.completed.filter((id) => id.startsWith('reading:')).length * 13), icon: BookOpen },
+      { label: 'Vocabulary', value: Math.min(100, 34 + learning.reviewedWords.length * 9), icon: Languages },
+      { label: 'Listening', value: Math.min(100, 29 + learning.completed.filter((id) => id.startsWith('listening:')).length * 24), icon: Headphones },
+      { label: 'Speaking', value: learning.completed.includes('speaking-timed') ? 48 : 24, icon: Mic2 },
+    ];
     return (
       <>
-        <div className="view-header reveal"><div><div className="eyebrow">A record of showing up</div><h1>Progress</h1><p className="page-intro">Notice the shape of your effort, without turning it into a scorecard.</p></div></div>
-        <div className="progress-page-grid">
-          <section className="stat-card paper-card reveal delay-1" data-testid="card-weekly-progress">
-            <div className="section-heading"><h2>This week, so far</h2><span>updated just now</span></div>
-            <div className="big-stat" data-testid="text-weekly-minutes">{weeklyMinutes}<span style={{ fontSize: 22, letterSpacing: 0 }}> min</span></div>
-            <div className="stat-caption">of focused study kept in the journal</div>
-            <div className="chart" data-testid="chart-weekly-study">{weekDays.map((day, index) => {
-              const dayKey = dateKey(day);
-              const minutes = tasks.filter((task) => task.day === dayKey && task.done).reduce((sum, task) => sum + task.minutes, 0);
-              return <div className="chart-column" key={dayKey}><span className="chart-bar" style={{ height: `${Math.min(100, Math.max(8, minutes / 1.2))}%` }} /><span>{new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(day).slice(0, 2)}</span></div>;
-            })}</div>
+        <SectionHeader eyebrow="A record of showing up" title="Progress that feels like yours." description="Notice the shape of your English practice without turning it into a scorecard." />
+        {notice && <div className="notice reveal" data-testid="status-progress-notice">{notice}</div>}
+        <div className="progress-summary-grid reveal delay-1">
+          <section className="level-card paper-card">
+            <div className="card-kicker"><Star size={14} fill="currentColor" /> Your learning level</div>
+            <div className="level-number"><strong>{Math.floor(learning.xp / 1000) + 1}</strong><span>level</span></div>
+            <h2>{levelName}</h2><p>{learning.xp} XP collected from offline practice.</p>
+            <div className="xp-track"><span style={{ width: `${xpPercent}%` }} /></div><div className="xp-meta"><span>{xpInLevel} / 1000 XP</span><span>Next level</span></div>
           </section>
-          <section className="reflection paper-card reveal delay-2" data-testid="card-reflection">
-            <div className="card-kicker"><span className="kicker-dot" /> A small reflection</div>
-            <h2>Consistency is quieter than motivation.</h2>
-            <p>You have kept {dayCompleted} of {todayTasks.length || 0} planned sessions today. The work does not need to be dramatic to count; it only needs a place to land.</p>
-            <div className="reflection-line" />
-            <div className="reflection-stat"><span>Sessions completed</span><strong data-testid="text-completed-count">{totalCompleted}</strong></div>
-            <div className="reflection-stat" style={{ marginTop: 12 }}><span>Current page</span><strong>{selectedProgress}%</strong></div>
-          </section>
+          <section className="streak-card paper-card"><div className="section-heading"><h2>Your rhythm</h2><span><Flame size={13} /> {learning.streak} day streak</span></div><div className="streak-main"><strong>{todayMinutes}</strong><span>minutes<br />today</span></div><p>{goalPercent >= 100 ? 'You met your daily goal. Let the win be quiet.' : `${Math.max(0, learning.goalMinutes - todayMinutes)} minutes until your daily goal.`}</p><button className="quiet-button" onClick={() => changeSection('home')} data-testid="button-progress-to-overview">Back to today <ChevronRight size={12} /></button></section>
         </div>
+        <div className="progress-lower-grid reveal delay-2">
+          <section className="weekly-card paper-card"><div className="section-heading"><div><div className="eyebrow">Last seven days</div><h2>Small minutes add up.</h2></div><span>minutes</span></div><div className="weekly-chart">{recentMinutes.map((minutes, index) => <div className="weekly-column" key={index}><div className="weekly-bar" style={{ height: `${Math.max(10, Math.min(100, minutes * 1.65))}%` }}><span>{minutes}</span></div><small>{['M', 'T', 'W', 'T', 'F', 'S', 'Today'][index]}</small></div>)}</div></section>
+          <section className="skills-card paper-card"><div className="section-heading"><h2>Skills in motion</h2><span>practice signals</span></div><div className="skill-list">{skills.map(({ label, value, icon: Icon }) => <div className="skill-row" key={label}><span className="skill-icon"><Icon size={14} /></span><span className="skill-label">{label}</span><div className="skill-track"><span style={{ width: `${value}%` }} /></div><strong>{value}%</strong></div>)}</div></section>
+        </div>
+        <div className="progress-note reveal delay-3"><Sparkles size={16} /><span><strong>Keep it free.</strong> Your XP is a way to notice effort—not a reason to rush. There is no subscription hidden behind the next level.</span></div>
       </>
     );
   }
@@ -401,27 +805,28 @@ function StudyApp() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <button className="brand" onClick={() => changeView('overview')} data-testid="button-brand">
-          <span className="brand-mark">h</span><span><span className="brand-wordmark">Study by Hawkar</span><span className="brand-subtitle">a place to begin</span></span>
-        </button>
-        <div className="nav-label">Your desk</div>
+        <button className="brand" onClick={() => changeSection('home')} data-testid="button-brand"><span className="brand-mark">h</span><span><span className="brand-wordmark">Study by Hawkar</span><span className="brand-subtitle">English, every day</span></span></button>
         {renderNav()}
-        <div className="sidebar-note"><p>“The secret of getting ahead is getting started.”</p><small>— Mark Twain, probably<br />A useful thought either way.</small></div>
-        <div className="sidebar-footer"><span className="avatar">HW</span><span><span className="footer-name">Hawkar</span><span className="footer-plan">Personal study space</span></span></div>
+        <div className="sidebar-note"><p>“A different language is a different vision of life.”</p><small>— Federico Fellini<br />A useful thought either way.</small></div>
+        <div className="sidebar-footer"><span className="avatar">HW</span><span><span className="footer-name">Hawkar</span><span className="footer-plan">Free offline learner</span></span></div>
       </aside>
       <div className="main-area">
         <header className="mobile-header">
-          <button className="brand" onClick={() => changeView('overview')} data-testid="button-mobile-brand"><span className="brand-mark">h</span><span className="brand-wordmark">Study by Hawkar</span></button>
-          <button className="dialog-close" onClick={() => setMobileMenuOpen((open) => !open)} data-testid="button-mobile-menu" aria-label="Open navigation"><Menu size={21} /></button>
+          <button className="brand" onClick={() => changeSection('home')} data-testid="button-mobile-brand"><span className="brand-mark">h</span><span className="brand-wordmark">Study by Hawkar</span></button>
+          <button className="menu-button" onClick={() => setMobileMenuOpen((open) => !open)} data-testid="button-mobile-menu" aria-label="Open navigation">{mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}</button>
           {mobileMenuOpen && renderNav(true)}
         </header>
         <main className="content-wrap">
-          {view === 'overview' && overview()}
-          {view === 'planner' && planner()}
-          {view === 'progress' && progress()}
+          {section === 'home' && renderHome()}
+          {section === 'reading' && renderReading()}
+          {section === 'listening' && renderListening()}
+          {section === 'vocabulary' && renderVocabulary()}
+          {section === 'speaking' && renderSpeaking()}
+          {section === 'history' && renderHistory()}
+          {section === 'games' && renderGames()}
+          {section === 'progress' && renderProgress()}
         </main>
       </div>
-      {dialogOpen && <AddTaskDialog selectedDay={selectedDay} onClose={() => setDialogOpen(false)} onAdd={addTask} />}
     </div>
   );
 }
@@ -444,14 +849,9 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+      <Router />
+    </WouterRouter>
   );
 }
 
