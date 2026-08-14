@@ -37,10 +37,6 @@ jobs:
         working-directory: artifacts/study-by-hawkar
         run: PORT=8080 BASE_PATH=/ pnpm run build
 
-      - name: Add Android platform
-        working-directory: artifacts/study-by-hawkar
-        run: pnpm --package=@capacitor/cli dlx cap add android
-
       - name: Sync Capacitor
         working-directory: artifacts/study-by-hawkar
         run: pnpm --package=@capacitor/cli dlx cap sync android
