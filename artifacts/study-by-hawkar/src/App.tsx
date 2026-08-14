@@ -60,12 +60,21 @@ type LearningText = {
   questions: QuizQuestion[];
 };
 
+type ReadingWord = {
+  id: string;
+  word: string;
+  definition: string;
+  example: string;
+  level: Level;
+};
+
 type LearningState = {
   xp: number;
   level: Level;
   goalMinutes: number;
   completed: string[];
   reviewedWords: string[];
+  savedVocabulary: string[];
   dailyMinutes: Record<string, number>;
   streak: number;
 };
@@ -81,6 +90,40 @@ type VocabularyWord = {
 
 const STORAGE_KEY = 'study-by-hawkar.english.v1';
 const levels: Array<Level | 'All'> = ['All', 'A2', 'B1', 'B2', 'C1'];
+const readingWordExamples: Record<string, string> = {
+  bright: 'The bright window made the small room feel welcoming.',
+  belong: 'It takes time to feel that you belong in a new place.',
+  borrow: 'Can I borrow your pen for a minute?',
+  borrowed: 'She borrowed a book from the library.',
+  flawless: 'The first draft does not need to be flawless.',
+  courage: 'It took courage to ask a difficult question.',
+  preparation: 'A little preparation makes the journey easier.',
+  attention: 'Good attention helps us notice small details.',
+  spotlight: 'The spotlight moved slowly across the stage.',
+  urgent: 'The message looked urgent, so I read it immediately.',
+  importance: 'We talked about the importance of rest.',
+  visible: 'The path became visible after the fog lifted.',
+  network: 'The train network connects many small towns.',
+  exchange: 'The two students made an exchange of books.',
+  route: 'We chose a quieter route through the park.',
+  philosophy: 'Philosophy gives us tools for asking better questions.',
+  habit: 'Reading before bed is a useful habit.',
+  values: 'Our values influence the choices we make.',
+  observe: 'Scientists observe the world before making a claim.',
+  evidence: 'The researcher looked for evidence in the data.',
+  experiment: 'The class designed a simple experiment.',
+  pattern: 'A pattern appeared after we compared the results.',
+  climate: 'The climate affects what plants can grow there.',
+  restore: 'The community worked together to restore the wetland.',
+  habitat: 'The pond is a habitat for many insects.',
+  migration: 'Bird migration begins when the season changes.',
+  community: 'The community planted trees beside the school.',
+  sustainable: 'A sustainable plan protects resources for the future.',
+  ordinary: 'An ordinary walk can reveal something new.',
+  invention: 'The invention changed how people shared information.',
+  curious: 'A curious question can lead to a surprising answer.',
+  adapt: 'Plants adapt to changes in light and water.',
+};
 
 const navItems: Array<{ id: Section; label: string; icon: LucideIcon }> = [
   { id: 'home', label: 'Overview', icon: LayoutDashboard },
@@ -122,6 +165,27 @@ const readingTexts: LearningText[] = [
         answer: 'A book about gardens.',
         explanation: 'At the end, Mina borrowed a book about gardens.',
       },
+      {
+        id: 'yellow-door-q3',
+        prompt: 'How did the library feel inside?',
+        options: ['Warm and full of books.', 'Dark and empty.', 'Busy and noisy.'],
+        answer: 'Warm and full of books.',
+        explanation: 'Mina found a warm room full of books when she entered.',
+      },
+      {
+        id: 'yellow-door-q4',
+        prompt: 'Where did the librarian show Mina a chair?',
+        options: ['Near the window.', 'Beside the door.', 'Behind the desk.'],
+        answer: 'Near the window.',
+        explanation: 'The librarian showed Mina a chair near the window.',
+      },
+      {
+        id: 'yellow-door-q5',
+        prompt: 'What became part of Mina’s morning?',
+        options: ['The yellow door.', 'A rainy walk.', 'A new umbrella.'],
+        answer: 'The yellow door.',
+        explanation: 'After that day, the yellow door became part of Mina’s morning.',
+      },
     ],
   },
   {
@@ -152,6 +216,27 @@ const readingTexts: LearningText[] = [
         answer: 'Courage helps preparation become useful.',
         explanation: 'Leo discovers that preparation matters, but courage makes room for it.',
       },
+      {
+        id: 'small-brave-q3',
+        prompt: 'What was Leo’s presentation about?',
+        options: ['Local parks.', 'Old libraries.', 'Public transport.'],
+        answer: 'Local parks.',
+        explanation: 'Leo had practised a presentation about local parks.',
+      },
+      {
+        id: 'small-brave-q4',
+        prompt: 'How many ideas did Leo choose to remember?',
+        options: ['Three.', 'One.', 'Ten.'],
+        answer: 'Three.',
+        explanation: 'He took a breath and chose three ideas he could remember.',
+      },
+      {
+        id: 'small-brave-q5',
+        prompt: 'How did people respond to Leo’s talk?',
+        options: ['They listened and asked questions.', 'They left immediately.', 'They corrected every sentence.'],
+        answer: 'They listened and asked questions.',
+        explanation: 'People listened, asked questions, and thanked Leo for making the subject clear.',
+      },
     ],
   },
   {
@@ -181,6 +266,282 @@ const readingTexts: LearningText[] = [
         options: ['It always makes something important.', 'It is not the same as importance.', 'It should be ignored completely.'],
         answer: 'It is not the same as importance.',
         explanation: 'The author separates urgent signals from what is truly important.',
+      },
+      {
+        id: 'attention-q3',
+        prompt: 'What does a garden ask us to decide?',
+        options: ['What to water, remove, and let grow.', 'Which spotlight to buy.', 'How to answer every signal.'],
+        answer: 'What to water, remove, and let grow.',
+        explanation: 'The garden image is about choosing what deserves care over time.',
+      },
+      {
+        id: 'attention-q4',
+        prompt: 'What does modern life offer an endless supply of?',
+        options: ['Urgent signals.', 'Quiet gardens.', 'Unclaimed books.'],
+        answer: 'Urgent signals.',
+        explanation: 'The second paragraph says modern life offers an endless supply of urgent signals.',
+      },
+      {
+        id: 'attention-q5',
+        prompt: 'What can become visible in unclaimed space?',
+        options: ['Connections.', 'A faster schedule.', 'A perfect answer.'],
+        answer: 'Connections.',
+        explanation: 'The final paragraph says connections become visible in that space.',
+      },
+    ],
+  },
+  {
+    id: 'night-train',
+    title: 'The night train',
+    description: 'A gentle story about a journey, a conversation, and noticing the ordinary.',
+    level: 'A2',
+    minutes: 6,
+    topic: 'Short story',
+    paragraphs: [
+      'Nora took the night train to visit her aunt. She sat beside the window and watched the lights move across the dark countryside.',
+      'At the next station, an old man joined her carriage. He carried a small paper bag and told Nora that he was travelling to see his first grandchild.',
+      'They talked until the train reached the coast. Nora stepped onto the platform feeling less tired. The journey had been ordinary, but the conversation made it feel special.',
+    ],
+    words: ['carriage — one section of a train', 'countryside — land outside towns and cities', 'ordinary — normal, not special or unusual'],
+    questions: [
+      {
+        id: 'night-train-q1',
+        prompt: 'Why was Nora taking the train?',
+        options: ['To visit her aunt.', 'To start a new job.', 'To meet a teacher.'],
+        answer: 'To visit her aunt.',
+        explanation: 'The first sentence tells us that Nora was travelling to visit her aunt.',
+      },
+      {
+        id: 'night-train-q2',
+        prompt: 'What did Nora watch from the window?',
+        options: ['Lights across the countryside.', 'Boats on the sea.', 'People in a busy market.'],
+        answer: 'Lights across the countryside.',
+        explanation: 'Nora watched the lights move across the dark countryside.',
+      },
+      {
+        id: 'night-train-q3',
+        prompt: 'What did the old man carry?',
+        options: ['A small paper bag.', 'A large suitcase.', 'A bunch of flowers.'],
+        answer: 'A small paper bag.',
+        explanation: 'The story says he carried a small paper bag.',
+      },
+      {
+        id: 'night-train-q4',
+        prompt: 'Who was the old man going to see?',
+        options: ['His first grandchild.', 'His old friend.', 'His brother.'],
+        answer: 'His first grandchild.',
+        explanation: 'He was travelling to see his first grandchild.',
+      },
+      {
+        id: 'night-train-q5',
+        prompt: 'Why did the journey feel special to Nora?',
+        options: ['The conversation changed it.', 'The train was very fast.', 'She found a new job.'],
+        answer: 'The conversation changed it.',
+        explanation: 'The ordinary journey felt special because of the conversation.',
+      },
+    ],
+  },
+  {
+    id: 'water-city',
+    title: 'The city that learned from water',
+    description: 'A history text about how an old city adapted to rivers, floods, and trade.',
+    level: 'B1',
+    minutes: 8,
+    topic: 'History',
+    paragraphs: [
+      'Many old cities grew beside rivers because water helped people travel, grow food, and exchange goods. But the same river could also bring floods when heavy rain arrived.',
+      'In one European city, builders slowly raised streets and improved channels for moving water. They learned from each flood and changed the city a little at a time.',
+      'The result was not a perfect plan made in one year. It was a long conversation between people, buildings, and the river. The city survived because its residents learned to adapt instead of pretending nature would stay still.',
+    ],
+    words: ['adapt — change to work better in new conditions', 'channel — a passage that carries water', 'residents — people who live in a place'],
+    questions: [
+      {
+        id: 'water-city-q1',
+        prompt: 'Why did many old cities grow beside rivers?',
+        options: ['Rivers supported travel, food, and trade.', 'Rivers made every city safe.', 'Rivers were always easy to control.'],
+        answer: 'Rivers supported travel, food, and trade.',
+        explanation: 'The first paragraph lists travel, growing food, and exchanging goods.',
+      },
+      {
+        id: 'water-city-q2',
+        prompt: 'What problem could the river bring?',
+        options: ['Floods after heavy rain.', 'A lack of sunlight.', 'Too many roads.'],
+        answer: 'Floods after heavy rain.',
+        explanation: 'The text explains that heavy rain could make the river flood.',
+      },
+      {
+        id: 'water-city-q3',
+        prompt: 'What did builders improve?',
+        options: ['Streets and channels for water.', 'Ships and mountain paths.', 'Markets and theatres.'],
+        answer: 'Streets and channels for water.',
+        explanation: 'Builders raised streets and improved channels for moving water.',
+      },
+      {
+        id: 'water-city-q4',
+        prompt: 'How did the city change?',
+        options: ['A little at a time.', 'All at once in one year.', 'Only after the river disappeared.'],
+        answer: 'A little at a time.',
+        explanation: 'The city adapted gradually by learning from each flood.',
+      },
+      {
+        id: 'water-city-q5',
+        prompt: 'What helped the city survive?',
+        options: ['Residents learned to adapt.', 'People ignored nature.', 'The river stopped moving.'],
+        answer: 'Residents learned to adapt.',
+        explanation: 'The final sentence says adaptation helped the city survive.',
+      },
+    ],
+  },
+  {
+    id: 'question-before-answer',
+    title: 'The question before the answer',
+    description: 'A practical philosophy text about curiosity, uncertainty, and better decisions.',
+    level: 'B2',
+    minutes: 9,
+    topic: 'Philosophy',
+    paragraphs: [
+      'When people face a difficult decision, they often search for an answer immediately. Yet a useful answer depends on the question we ask first.',
+      'A person who asks “How can I win?” may miss a better question: “What would make this fair?” Someone who asks “How can I finish faster?” may forget to ask whether the work is worth doing at all.',
+      'Good questions do not make uncertainty disappear. They give uncertainty a shape we can work with. Curiosity is not a delay before thinking; it is one of the ways thinking begins.',
+    ],
+    words: ['uncertainty — the feeling of not knowing what will happen', 'fair — treating people equally and reasonably', 'curiosity — a strong wish to learn or know more'],
+    questions: [
+      {
+        id: 'question-before-answer-q1',
+        prompt: 'What do people often search for immediately?',
+        options: ['An answer.', 'A new job.', 'A quiet room.'],
+        answer: 'An answer.',
+        explanation: 'The first paragraph says people often search for an answer immediately.',
+      },
+      {
+        id: 'question-before-answer-q2',
+        prompt: 'What better question might replace “How can I win?”',
+        options: ['What would make this fair?', 'Where is the finish line?', 'Who is watching me?'],
+        answer: 'What would make this fair?',
+        explanation: 'The text contrasts winning with thinking about fairness.',
+      },
+      {
+        id: 'question-before-answer-q3',
+        prompt: 'What might a person forget when trying to finish faster?',
+        options: 'Whether the work is worth doing.', 'How to buy a new tool.', 'Who started the work.'],
+        answer: 'Whether the work is worth doing.',
+        explanation: 'The text says speed can make us forget to question the value of the work.',
+      },
+      {
+        id: 'question-before-answer-q4',
+        prompt: 'What do good questions do with uncertainty?',
+        options: ['Give it a shape we can work with.', 'Make it disappear forever.', 'Turn it into a simple fact.'],
+        answer: 'Give it a shape we can work with.',
+        explanation: 'Good questions do not remove uncertainty, but they make it more workable.',
+      },
+      {
+        id: 'question-before-answer-q5',
+        prompt: 'How does the author describe curiosity?',
+        options: ['A way thinking begins.', 'A reason to avoid decisions.', 'A sign that someone is confused.'],
+        answer: 'A way thinking begins.',
+        explanation: 'The final sentence calls curiosity one of the ways thinking begins.',
+      },
+    ],
+  },
+  {
+    id: 'trees-share',
+    title: 'How trees share a neighbourhood',
+    description: 'An accessible science text about roots, fungi, and cooperation in a forest.',
+    level: 'B2',
+    minutes: 10,
+    topic: 'Science',
+    paragraphs: [
+      'A forest can look like a collection of separate trees, but underground it may be more connected than we imagine. Tree roots meet threads of fungi that spread through the soil.',
+      'These threads can help move water and nutrients between plants. A tree in a sunny place may produce more sugar, while a young tree in the shade may need extra support.',
+      'Scientists are still studying exactly how these networks work. The important lesson is not that every forest behaves like a perfect community. It is that living systems often depend on relationships we cannot see from above.',
+    ],
+    words: ['fungi — living things such as mushrooms and moulds', 'nutrient — a substance that helps a living thing grow', 'network — a group of connected parts'],
+    questions: [
+      {
+        id: 'trees-share-q1',
+        prompt: 'What meets tree roots underground?',
+        options: ['Threads of fungi.', 'Pieces of glass.', 'Small roads.'],
+        answer: 'Threads of fungi.',
+        explanation: 'The first paragraph explains that roots meet threads of fungi in the soil.',
+      },
+      {
+        id: 'trees-share-q2',
+        prompt: 'What can the fungal threads help move?',
+        options: ['Water and nutrients.', 'Sunlight and wind.', 'Leaves and branches.'],
+        answer: 'Water and nutrients.',
+        explanation: 'The threads can help move water and nutrients between plants.',
+      },
+      {
+        id: 'trees-share-q3',
+        prompt: 'Why might a young tree need extra support?',
+        options: ['It may be growing in the shade.', 'It may be too close to the sun.', 'It may have too many flowers.'],
+        answer: 'It may be growing in the shade.',
+        explanation: 'The text compares a sunny tree with a young tree growing in the shade.',
+      },
+      {
+        id: 'trees-share-q4',
+        prompt: 'What are scientists still studying?',
+        options: ['Exactly how the networks work.', 'How to make every tree identical.', 'Why forests have no relationships.'],
+        answer: 'Exactly how the networks work.',
+        explanation: 'The third paragraph says scientists are still studying the networks.',
+      },
+      {
+        id: 'trees-share-q5',
+        prompt: 'What is the important lesson from the text?',
+        options: ['Living systems depend on hidden relationships.', 'Every forest is a perfect community.', 'Trees never compete for resources.'],
+        answer: 'Living systems depend on hidden relationships.',
+        explanation: 'The final sentence highlights relationships we cannot see from above.',
+      },
+    ],
+  },
+  {
+    id: 'public-bench',
+    title: 'The quiet power of a public bench',
+    description: 'A real-world reflection on how small shared spaces can change city life.',
+    level: 'C1',
+    minutes: 11,
+    topic: 'Real world',
+    paragraphs: [
+      'A public bench seems like a modest object. It does not solve a city’s housing problem, reduce traffic, or produce electricity. Yet it can change who is able to pause in a neighbourhood.',
+      'A bench gives an older person a place to rest, a parent somewhere to wait, and a stranger a chance to watch the world without buying anything. These uses are easy to overlook because they are quiet.',
+      'Public spaces are often judged by what they produce quickly. A bench suggests another measure: what kinds of meeting, rest, and attention become possible when a place welcomes people without asking them to spend money?',
+    ],
+    words: ['modest — simple and not impressive in size or appearance', 'overlook — fail to notice or consider', 'measure — a way of judging or comparing something'],
+    questions: [
+      {
+        id: 'public-bench-q1',
+        prompt: 'What does the bench not do according to the text?',
+        options: ['Solve major city problems.', 'Give people a place to rest.', 'Welcome people without a purchase.'],
+        answer: 'Solve major city problems.',
+        explanation: 'The opening says the bench does not solve housing, traffic, or energy problems.',
+      },
+      {
+        id: 'public-bench-q2',
+        prompt: 'Who might use the bench to rest?',
+        options: ['An older person.', 'Only a city worker.', 'A shop owner counting money.'],
+        answer: 'An older person.',
+        explanation: 'The second paragraph gives an older person as one example.',
+      },
+      {
+        id: 'public-bench-q3',
+        prompt: 'Why are the bench’s uses easy to overlook?',
+        options: ['They are quiet.', 'They are expensive.', 'They happen only at night.'],
+        answer: 'They are quiet.',
+        explanation: 'The text says these uses are easy to overlook because they are quiet.',
+      },
+      {
+        id: 'public-bench-q4',
+        prompt: 'What do public spaces often get judged by?',
+        options: ['What they produce quickly.', 'How many benches they contain.', 'How much silence they create.'],
+        answer: 'What they produce quickly.',
+        explanation: 'The final paragraph contrasts quick production with slower human benefits.',
+      },
+      {
+        id: 'public-bench-q5',
+        prompt: 'What alternative measure does a bench suggest?',
+        options: ['The kinds of meeting and rest it makes possible.', 'The amount of electricity it produces.', 'The number of products people buy.'],
+        answer: 'The kinds of meeting and rest it makes possible.',
+        explanation: 'The final question asks us to measure welcome, rest, meeting, and attention.',
       },
     ],
   },
@@ -314,8 +675,22 @@ function formatDate(date: Date) {
   return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(date);
 }
 
+function readingWordFromNote(note: string, level: Level): ReadingWord {
+  const separator = note.indexOf(' — ');
+  const word = separator === -1 ? note : note.slice(0, separator);
+  const definition = separator === -1 ? note : note.slice(separator + 3);
+  const key = word.toLowerCase();
+  return {
+    id: `reading-word:${key.replace(/[^a-z0-9]+/g, '-')}`,
+    word,
+    definition,
+    example: readingWordExamples[key] ?? `The word “${word}” is useful when you talk about this idea.`,
+    level,
+  };
+}
+
 function readState(): LearningState {
-  const fallback: LearningState = { xp: 740, level: 'B1', goalMinutes: 30, completed: ['daily-vocabulary'], reviewedWords: ['keep-in-mind'], dailyMinutes: {}, streak: 4 };
+  const fallback: LearningState = { xp: 740, level: 'B1', goalMinutes: 30, completed: ['daily-vocabulary'], reviewedWords: ['keep-in-mind'], savedVocabulary: [], dailyMinutes: {}, streak: 4 };
   if (typeof window === 'undefined') return fallback;
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -326,6 +701,7 @@ function readState(): LearningState {
       ...parsed,
       completed: Array.isArray(parsed.completed) ? parsed.completed : fallback.completed,
       reviewedWords: Array.isArray(parsed.reviewedWords) ? parsed.reviewedWords : fallback.reviewedWords,
+      savedVocabulary: Array.isArray(parsed.savedVocabulary) ? parsed.savedVocabulary : fallback.savedVocabulary,
       dailyMinutes: parsed.dailyMinutes && typeof parsed.dailyMinutes === 'object' ? parsed.dailyMinutes : {},
     };
   } catch {
@@ -350,7 +726,62 @@ function SectionHeader({ eyebrow, title, description, action }: { eyebrow: strin
   );
 }
 
-function TextDetail({ text, onBack, onAnswer, quizChoices }: { text: LearningText; onBack: () => void; onAnswer: (question: QuizQuestion, option: string) => void; quizChoices: Record<string, string> }) {
+function TextDetail({
+  text,
+  onBack,
+  onAnswer,
+  quizChoices,
+  savedVocabulary,
+  isReading = false,
+  isFinished = false,
+  onFinish,
+  onSaveWord,
+  onQuizComplete,
+}: {
+  text: LearningText;
+  onBack: () => void;
+  onAnswer: (question: QuizQuestion, option: string) => void;
+  quizChoices: Record<string, string>;
+  savedVocabulary: string[];
+  isReading?: boolean;
+  isFinished?: boolean;
+  onFinish?: (text: LearningText) => void;
+  onSaveWord?: (word: ReadingWord) => void;
+  onQuizComplete?: (text: LearningText) => void;
+}) {
+  const [activeWord, setActiveWord] = useState<ReadingWord | null>(null);
+  const words = text.words.map((word) => readingWordFromNote(word, text.level));
+  const answeredCount = text.questions.filter((question) => quizChoices[question.id]).length;
+
+  function renderParagraph(paragraph: string) {
+    const escapedWords = words
+      .map((word) => word.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .sort((a, b) => b.length - a.length);
+    if (!escapedWords.length) return paragraph;
+    const parts = paragraph.split(new RegExp(`(${escapedWords.join('|')})`, 'gi'));
+    return parts.map((part, index) => {
+      const word = words.find((candidate) => candidate.word.toLowerCase() === part.toLowerCase());
+      if (!word) return <span key={`${part}-${index}`}>{part}</span>;
+      return (
+        <button
+          className={`reading-word ${activeWord?.id === word.id ? 'active' : ''}`}
+          key={`${word.id}-${index}`}
+          onClick={() => setActiveWord(word)}
+          aria-label={`Define ${word.word}`}
+          data-testid={`button-reading-word-${word.id.replace('reading-word:', '')}`}
+        >
+          {part}
+        </button>
+      );
+    });
+  }
+
+  function handleAnswer(question: QuizQuestion, option: string) {
+    onAnswer(question, option);
+    const nextChoices = { ...quizChoices, [question.id]: option };
+    if (isReading && onQuizComplete && text.questions.every((item) => nextChoices[item.id])) onQuizComplete(text);
+  }
+
   return (
     <div className="detail-view reveal">
       <button className="back-button" onClick={onBack} data-testid="button-back-to-library"><ArrowLeft size={15} /> Back to library</button>
@@ -363,15 +794,42 @@ function TextDetail({ text, onBack, onAnswer, quizChoices }: { text: LearningTex
         <div className="read-stamp"><BookOpen size={17} /><span>Offline text</span></div>
       </div>
       <article className="reading-paper paper-card">
-        {text.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        <div className="reading-instructions"><BookOpen size={14} /><span>Tap an underlined word for a simple definition and example.</span></div>
+        {text.paragraphs.map((paragraph) => <p key={paragraph}>{renderParagraph(paragraph)}</p>)}
+        {activeWord && (
+          <div className="word-popover" role="status" data-testid={`card-reading-word-${activeWord.id.replace('reading-word:', '')}`}>
+            <div className="word-popover-heading">
+              <div><span className="eyebrow">Word in context · {activeWord.level}</span><h3>{activeWord.word}</h3></div>
+              <button className="icon-button" onClick={() => setActiveWord(null)} aria-label="Close word definition"><X size={15} /></button>
+            </div>
+            <p className="word-definition">{activeWord.definition}</p>
+            <p className="word-example-sentence"><strong>Example:</strong> “{activeWord.example}”</p>
+            {onSaveWord && (
+              <button
+                className={`save-word-button ${savedVocabulary.includes(activeWord.id) ? 'saved' : ''}`}
+                onClick={() => onSaveWord(activeWord)}
+                data-testid={`button-save-reading-word-${activeWord.id.replace('reading-word:', '')}`}
+              >
+                {savedVocabulary.includes(activeWord.id) ? <><Check size={14} /> Saved to Vocabulary</> : <><Star size={14} /> Save to Vocabulary</>}
+              </button>
+            )}
+          </div>
+        )}
         <div className="word-notes">
           <div className="eyebrow">Words to notice</div>
-          <div className="word-note-list">{text.words.map((word) => <span key={word}>{word}</span>)}</div>
+          <div className="word-note-list">{words.map((word) => <button key={word.id} className="word-note" onClick={() => setActiveWord(word)}>{word.word}</button>)}</div>
         </div>
       </article>
+      {isReading && onFinish && (
+        <section className={`reading-finish-card paper-card ${isFinished ? 'is-finished' : ''}`} data-testid="card-reading-finish">
+          <div><div className="eyebrow">Reading milestone</div><h2>{isFinished ? 'Text complete. Let it settle.' : 'Finished reading?'}</h2><p>{isFinished ? 'You earned XP for giving this text your full attention.' : 'Mark the text complete when you have read it once and are ready for the questions.'}</p></div>
+          <button className={isFinished ? 'secondary-button' : 'primary-button'} onClick={() => onFinish(text)} disabled={isFinished} data-testid="button-finish-reading">{isFinished ? <><Check size={15} /> Completed</> : <><BookOpen size={15} /> Finish text · +30 XP</>}</button>
+        </section>
+      )}
       <section className="comprehension-block">
         <div className="eyebrow">Check your understanding</div>
-        <h2>Two questions, no pressure.</h2>
+        <h2>{text.questions.length} questions, no pressure.</h2>
+        <div className="quiz-progress"><span>{answeredCount}/{text.questions.length} answered</span><div><span style={{ width: `${(answeredCount / text.questions.length) * 100}%` }} /></div>{isReading && answeredCount === text.questions.length && <strong>+30 XP complete</strong>}</div>
         <div className="quiz-list">
           {text.questions.map((question, index) => {
             const selected = quizChoices[question.id];
@@ -386,7 +844,7 @@ function TextDetail({ text, onBack, onAnswer, quizChoices }: { text: LearningTex
                       <button
                         key={option}
                         className={`quiz-option ${selected === option ? (correct ? 'correct' : 'wrong') : ''}`}
-                        onClick={() => onAnswer(question, option)}
+                         onClick={() => handleAnswer(question, option)}
                         data-testid={`button-answer-${question.id}-${option.slice(0, 8).replace(/\s/g, '-')}`}
                       >
                         <span>{option}</span>{selected === option && <Check size={14} />}
