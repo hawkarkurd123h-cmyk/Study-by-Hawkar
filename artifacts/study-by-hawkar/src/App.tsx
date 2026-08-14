@@ -422,8 +422,7 @@ const readingTexts: LearningText[] = [
       },
       {
         id: 'question-before-answer-q3',
-        prompt: 'What might a person forget when trying to finish faster?',
-        options: ['Whether the work is worth doing.', 'How to buy a new tool.', 'Who started the work.'],
+        prompt: 'What might a person forget when trying to finish faster?',options: ['Whether the work is worth doing.', 'How to buy a new tool.', 'Who started the work.'],
         answer: 'Whether the work is worth doing.',
         explanation: 'The text says speed can make us forget to question the value of the work.',
       },
@@ -434,57 +433,13 @@ const readingTexts: LearningText[] = [
         answer: 'Give it a shape we can work with.',
         explanation: 'Good questions do not remove uncertainty, but they make it more workable.',
       },
-      {
-        id: 'question-before-answer-q5',
-        prompt: 'How does the author describe curiosity?',
-        options: ['A way thinking begins.', 'A reason to avoid decisions.', 'A sign that someone is confused.'],
-        answer: 'A way thinking begins.',
-        explanation: 'The final sentence calls curiosity one of the ways thinking begins.',
-      },
-    ],
-  },
-  {
-    id: 'trees-share',
-    title: 'How trees share a neighbourhood',
-    description: 'An accessible science text about roots, fungi, and cooperation in a forest.',
-    level: 'B2',
-    minutes: 10,
-    topic: 'Science',
-    paragraphs: [
-      'A forest can look like a collection of separate trees, but underground it may be more connected than we imagine. Tree roots meet threads of fungi that spread through the soil.',
-      'These threads can help move water and nutrients between plants. A tree in a sunny place may produce more sugar, while a young tree in the shade may need extra support.',
-      'Scientists are still studying exactly how these networks work. The important lesson is not that every forest behaves like a perfect community. It is that living systems often depend on relationships we cannot see from above.',
-    ],
-    words: ['fungi — living things such as mushrooms and moulds', 'nutrient — a substance that helps a living thing grow', 'network — a group of connected parts'],
-    questions: [
-      {
-        id: 'trees-share-q1',
-        prompt: 'What meets tree roots underground?',
-        options: ['Threads of fungi.', 'Pieces of glass.', 'Small roads.'],
-        answer: 'Threads of fungi.',
-        explanation: 'The first paragraph explains that roots meet threads of fungi in the soil.',
-      },
-      {
-        id: 'trees-share-q2',
-        prompt: 'What can the fungal threads help move?',
-        options: ['Water and nutrients.', 'Sunlight and wind.', 'Leaves and branches.'],
-        answer: 'Water and nutrients.',
-        explanation: 'The threads can help move water and nutrients between plants.',
-      },
-      {
-        id: 'trees-share-q3',
-        prompt: 'Why might a young tree need extra support?',
-        options: ['It may be growing in the shade.', 'It may be too close to the sun.', 'It may have too many flowers.'],
-        answer: 'It may be growing in the shade.',
-        explanation: 'The text compares a sunny tree with a young tree growing in the shade.',
-      },
-      {
-        id: 'trees-share-q4',
-        prompt: 'What are scientists still studying?',
-        options: ['Exactly how the networks work.', 'How to make every tree identical.', 'Why forests have no relationships.'],
-        answer: 'Exactly how the networks work.',
-        explanation: 'The third paragraph says scientists are still studying the networks.',
-      },
+    {
+    id: 'trees-share-q4',
+    prompt: 'What are scientists still studying?',
+    options: ['Exactly how the networks work.', 'How to make every tree identical.', 'Why forests have no relationships.'],
+    answer: 'Exactly how the networks work.',
+    explanation: 'The third paragraph says scientists are still studying the networks.',
+},
       {
         id: 'trees-share-q5',
         prompt: 'What is the important lesson from the text?',
@@ -1132,7 +1087,7 @@ function StudyApp() {
   }
 
   function renderReading() {
-    if (selectedReading) return <TextDetail text={selectedReading} onBack={() => setSelectedReading(null)} onAnswer={answerQuestion} quizChoices={quizChoices} savedVocabulary={learning.savedVocabulary} />;
+    if (selectedReading) return <TextDetail text={selectedReading} onBack={() => setSelectedReading(null)} onAnswer={answerQuestion} quizChoices={quizChoices} />;
     const filtered = readingTexts.filter((text) => levelFilter === 'All' || text.level === levelFilter);
     return (
       <>
@@ -1241,7 +1196,7 @@ function StudyApp() {
   }
 
   function renderHistory() {
-    if (selectedHistory) return <TextDetail text={selectedHistory} onBack={() => setSelectedHistory(null)} onAnswer={answerQuestion} quizChoices={quizChoices} savedVocabulary={learning.savedVocabulary} />;
+    if (selectedHistory) return <TextDetail text={selectedHistory} onBack={() => setSelectedHistory(null)} onAnswer={answerQuestion} quizChoices={quizChoices} />;
     const filtered = historyTexts.filter((text) => levelFilter === 'All' || text.level === levelFilter);
     return (
       <>
