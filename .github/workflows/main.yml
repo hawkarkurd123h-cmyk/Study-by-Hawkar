@@ -34,7 +34,7 @@ jobs:
         run: pnpm install
 
       - name: Build web app
-        run: pnpm run build
+        run: PORT=8080 pnpm run build
 
       - name: Sync Capacitor
         run: pnpm exec cap sync android
