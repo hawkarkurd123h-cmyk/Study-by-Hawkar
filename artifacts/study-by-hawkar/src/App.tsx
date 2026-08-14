@@ -423,7 +423,7 @@ const readingTexts: LearningText[] = [
       {
         id: 'question-before-answer-q3',
         prompt: 'What might a person forget when trying to finish faster?',
-        options: 'Whether the work is worth doing.', 'How to buy a new tool.', 'Who started the work.'],
+        options: ['Whether the work is worth doing.', 'How to buy a new tool.', 'Who started the work.'],
         answer: 'Whether the work is worth doing.',
         explanation: 'The text says speed can make us forget to question the value of the work.',
       },
