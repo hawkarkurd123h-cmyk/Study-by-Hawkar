@@ -37,7 +37,7 @@ jobs:
         run: PORT=8080 BASE_PATH=/ pnpm run build
 
       - name: Sync Capacitor
-        run: pnpm exec cap sync android
+        run: pnpm dlx @capacitor/cli sync android
 
       - name: Build APK
         working-directory: android
