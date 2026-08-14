@@ -1132,7 +1132,7 @@ function StudyApp() {
   }
 
   function renderReading() {
-    if (selectedReading) return <TextDetail text={selectedReading} onBack={() => setSelectedReading(null)} onAnswer={answerQuestion} quizChoices={quizChoices} />;
+    if (selectedReading) return <TextDetail text={selectedReading} onBack={() => setSelectedReading(null)} onAnswer={answerQuestion} quizChoices={quizChoices} savedVocabulary={learning.savedVocabulary} />;
     const filtered = readingTexts.filter((text) => levelFilter === 'All' || text.level === levelFilter);
     return (
       <>
@@ -1241,7 +1241,7 @@ function StudyApp() {
   }
 
   function renderHistory() {
-    if (selectedHistory) return <TextDetail text={selectedHistory} onBack={() => setSelectedHistory(null)} onAnswer={answerQuestion} quizChoices={quizChoices} />;
+    if (selectedHistory) return <TextDetail text={selectedHistory} onBack={() => setSelectedHistory(null)} onAnswer={answerQuestion} quizChoices={quizChoices} savedVocabulary={learning.savedVocabulary} />;
     const filtered = historyTexts.filter((text) => levelFilter === 'All' || text.level === levelFilter);
     return (
       <>
