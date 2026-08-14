@@ -33,21 +33,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      - name: Add Android platform
-        run: pnpm --package=@capacitor/cli dlx cap add android
-
       - name: Build web app
+        working-directory: artifacts/study-by-hawkar
         run: PORT=8080 BASE_PATH=/ pnpm run build
 
+      - name: Add Android platform
+        working-directory: artifacts/study-by-hawkar
+        run: pnpm --package=@capacitor/cli dlx cap add android
+
       - name: Sync Capacitor
+        working-directory: artifacts/study-by-hawkar
         run: pnpm --package=@capacitor/cli dlx cap sync android
 
       - name: Build APK
-        working-directory: android
+        working-directory: artifacts/study-by-hawkar/android
         run: ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Study-by-Hawkar-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: artifacts/study-by-hawkar/android/app/build/outputs/apk/debug/app-debug.apk
