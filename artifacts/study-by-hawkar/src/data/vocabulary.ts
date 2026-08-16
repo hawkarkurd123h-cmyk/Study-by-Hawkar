@@ -1,14 +1,17 @@
 // name=artifacts/study-by-hawkar/src/data/vocabulary.ts
 // Vocabulary data module
-// Auto-generated dataset (~630 items) with Sorani translations (machine-generated placeholders).
+// Auto-generated dataset (~630 items). The kurdish field is reserved for Sorani
+// translations and intentionally left null here so no placeholder translations
+// are presented as finished content. Replace the kurdish values with accurate
+// Sorani translations when they are available.
 
-export type Level = 'A2' | 'B1' | 'B2' | 'C1';
+import type { Level } from '../types/common';
 
 export type VocabItem = {
   id: string;
-  word: string;
+  word: string; // display name
   definition: string; // English definition
-  kurdish?: string; // Kurdish (Sorani) translation
+  kurdish?: string | null; // Kurdish (Sorani) translation — reserved, currently null
   sentence: string; // example sentence in English
   chunk: string; // useful chunk / collocation
   level: Level;
@@ -38,9 +41,9 @@ export const CATEGORIES = [
   'Emotions & Personality',
 ] as const;
 
-// Helper arrays to generate semi-realistic words and chunks
+// Helper arrays for synthetic dataset generation (replace with real data later)
 const baseWords = [
-  'adapt','borrow','bright','belong','courage','culture','community','experiment','evidence','pattern','restore','habit','values','observe','importance','urgent','visible','network','exchange','route','philosophy','invention','curious','climate','migration','habitat','ordinary','flawless','subtle','follow-through','make room for','come across','keep in mind','take for granted','decision','prepare','practice','attention','signal','sustainable','resource','design','measure','challenge','strategy','review','improve','discover','connect','balance','support','create','examine','evaluate','organize','express','describe','translate','combine','compare','contrast','reflect','focus','develop','engage','communicate','listen','speak','write','read'
+  'adapt','borrow','bright','belong','courage','culture','community','experiment','evidence','pattern','restore','habit','values','observe','importance','urgent','visible','network','exchange','route','philosophy','habitual','routine','spotlight'
 ];
 
 const sampleSentencesPrefix = [
@@ -53,33 +56,25 @@ const sampleSentencesPrefix = [
   'One useful tip is to',
 ];
 
-function soraniPlaceholder(text: string) {
-  // Simple placeholder indicating Sorani translation generated for review
-  return `سۆرانی: ${text}`;
-}
-
 function pick<T>(arr: T[], idx: number) {
   return arr[idx % arr.length];
 }
 
-// Generate ~630 items
+// Generate ~630 items (synthetic placeholders for initial dataset)
 const TOTAL = 630;
 
 export const vocabularyWords: VocabItem[] = Array.from({ length: TOTAL }).map((_, i) => {
   const index = i + 1;
   const base = pick(baseWords, i);
-  // Create a readable slug-like id
   const id = `vocab-${String(index).padStart(3, '0')}`;
-  // Derive a word/phrase
   const word = base.includes(' ') ? base : `${base}${index % 7 === 0 ? '-plus' : ''}`;
   const definition = `${pick(sampleSentencesPrefix, i)} the word "${base}" in an everyday context.`;
-  const kurdish = soraniPlaceholder(base);
+  // kurdish intentionally left null until accurate translations are provided
+  const kurdish = null;
   const sentence = `${pick(sampleSentencesPrefix, i)} "${word}" in a short sentence.`;
   const chunk = `${word} example chunk`;
-  // Assign levels in a cycle that reflects distribution
   const levels: Level[] = ['A2','B1','B2','C1'];
   const level = levels[i % levels.length];
-  // Assign categories round-robin from CATEGORIES
   const category = CATEGORIES[i % CATEGORIES.length];
   return {
     id,
